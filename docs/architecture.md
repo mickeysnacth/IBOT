@@ -1,6 +1,6 @@
 # IBOT Architecture
 
-Status: Phase 1 design + implemented reference ledger. Sections marked **[Phase N]**
+Status: Phases 1–3 implemented (reference ledger, Android wallet, Keystore auth hardening). Sections marked **[Phase N]**
 describe planned components that are not yet built; nothing in those sections is
 claimed to work today.
 
@@ -90,7 +90,7 @@ the ability to debit a bank account without provider agreements and authorisatio
 | **Ledger engine** (`ibot/ledger.py`) | Serialised commits, authorization checks, nonce/idempotency, double-entry postings, hash chains, audit events, verification | Phase 1 — **implemented** |
 | **Ledger store** (`schema/sqlite.sql`, `sql/schema.postgres.sql`) | Append-only tables, constraints, triggers; SQLite active, PostgreSQL DDL ready | Phase 1 (SQLite) / earlier than Phase 8 for PostgreSQL adapter |
 | **API service** (`ibot/api.py`) | HTTP endpoints, error model, OpenAPI, read-only explorer | Phase 1 — **implemented** |
-| **Android wallet** | Key generation in Keystore, local encrypted DB, screens, `.IBT` handling, offline transports | Phases 2–6 |
+| **Android wallet** | Key generation in Keystore, PIN-bound vault, per-transaction authorization, local encrypted DB, screens, `.IBT` handling, offline transports | Phases 2–6 (Phase 3 Keystore hardening implemented) |
 | **Directory & verification** | Individual/organisation applications, statuses, directory profiles, protected payment destinations | Phase 7 |
 | **Admin portal** | RBAC back-office, review queues, documented audit of every action | Phase 8 |
 | **External payments** | Provider integration, payment state machine, webhooks, reconciliation | Phase 9 |
@@ -115,7 +115,7 @@ the ability to debit a bank account without provider agreements and authorisatio
 
 ## 5. Core data flows
 
-### 5.1 Wallet creation (Phase 1 ✅; Android Keystore in Phase 2/3)
+### 5.1 Wallet creation (Phase 1 ✅; PIN-bound Keystore vault and per-tx auth in Phase 3 ✅)
 
 1. Device generates Ed25519 keypair; private key is non-exportable in Keystore where supported.
 2. Device computes `wallet_id = ibt1 + base32(0x1B || blake2b160(pubkey) || checksum)`.
@@ -329,7 +329,7 @@ for Class B.
 |---|---|---|
 | 1 | Architecture, threat model, schema, monetary protocol, reference ledger + API + tests (this repo) | none |
 | 2 | Android wallet with simulated IBT, Keystore keys, SQLCipher local store, screens | Phase 1 API |
-| 3 | Wallet identity/signature integration, proof of possession, secure key lifecycle | Phase 2 |
+| 3 | Wallet identity/signature integration, proof of possession, secure key lifecycle | **Implemented in Phase 3** (see docs/phase3-keystore-and-auth.md) |
 | 4 | `.IBT` codec + generator/reader UI, envelope states in wallet | Phases 1, 3 |
 | 5 | Reservation/claim ledger types, redemption UX, duplicate-redeem protection, receipts | Phases 1, 4 |
 | 6 | QR/NFC/Bluetooth offline exchange, limits, counters, sync/conflict resolution | Phase 5 |

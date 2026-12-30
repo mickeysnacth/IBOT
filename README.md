@@ -9,8 +9,9 @@ cryptographic ledger (IBOT Coin, `IBT`), self-custodial wallet identities, encry
 one-time payment envelopes (`.IBT`), a verified directory and conventional payment
 integrations. This repository is built in phases; **Phases 1–2 are implemented
 here**: the architecture, threat model, schema, monetary protocol and reference
-ledger, a native Android wallet using simulated IBT, and a Cloudflare-hosted
-website with secure email/password accounts.
+ledger, a native Android wallet using simulated IBT with Phase 3 Keystore and
+per-transaction authorization hardening, and a Cloudflare-hosted website with
+secure email/password accounts.
 
 > **Simulation notice.** IBT in this repository is simulated development money with
 > no monetary value and no exchange-rate guarantee. Nothing here connects to real
@@ -18,7 +19,7 @@ website with secure email/password accounts.
 
 ---
 
-## What is working now (Phases 1–2)
+## What is working now (Phases 1–3)
 
 | Capability | Status |
 |---|---|
@@ -33,14 +34,18 @@ website with secure email/password accounts.
 | CLI demo covering happy paths and attack scenarios | Done |
 | Architecture, threat model, database and protocol documentation | Done |
 | `.IBT` encrypted payment envelope format specification | Spec written; implementation is Phase 4 |
-| **Phase 2 Android wallet** (native Java, programmatic Views, Keystore-encrypted seed, PIN gate, local cache, notifications) | **Done; debug APK built** |
-| Wallet onboarding, login screen (identifier + 6-digit PIN), Home balance, Send with local Ed25519 signing + receipt, Receive with address share, Activity with pagination | Done (simulated IBT) |
+| **Phase 2 Android wallet** (native Java, programmatic Views, local Keystore-encrypted vault, local cache, notifications) | **Done; debug APK built** |
+| **Phase 3 key protection**: PIN-bound PBKDF2 210k + AES-256-GCM vault envelope over Android Keystore (hardware-backed where available) | **Done; tested (JVM) and built** |
+| **Phase 3 per-transaction authorization**: biometric-bound Android Keystore EC P-256 key (0 s auth validity) via BiometricPrompt `CryptoObject`, with explicit wallet PIN fallback | **Done; device QA checklist pending** |
+| Wallet onboarding, login screen (identifier + 6-digit PIN), Home balance, Send with fresh per-tx authorization + local Ed25519 signing + receipt, Receive with address share, Activity with pagination | Done (simulated IBT) |
+| Legacy Phase 2 vault migration to PIN-bound v2 on first unlock; change PIN re-wraps envelope; reset wipes both Keystore aliases | Done |
 | Sandbox faucet issuance in the wallet, clearly labelled and disabled in production ledger mode | Done |
-| Verification screen, directory wallet lookup, support drafts (honest Phase 2 placeholders) | Done; full workflow is Phase 7 |
+| Verification screen, directory wallet lookup, support drafts (honest placeholders) | Done; full workflow is Phase 7 |
 | Android parity harness: Java core ↔ Python reference ↔ ledger settlement | Done, passes |
+| Phase 3 vault envelope JVM test suite (21 checks: round-trip, wrong PIN, tamper) | Done, passes |
 | **Cloudflare website + accounts** (Workers + D1): landing page, signup/login, dashboard, change password | **Live at [ibot-web.endurancem63.workers.dev](https://ibot-web.endurancem63.workers.dev)** |
 | Website password storage as salted PBKDF2-SHA256 hashes, HttpOnly sessions, login throttling | Done, tested |
-| Verified identity directory, admin portal, `.IBT` UI, offline transport, payment providers | Not yet built (Phases 3–10) |
+| Verified identity directory, admin portal, `.IBT` UI, offline transport, payment providers | Not yet built (Phases 4–10) |
 
 The ledger uses SQLite in WAL mode for local development and tests. A logically
 equivalent PostgreSQL schema is provided in [`sql/schema.postgres.sql`](sql/schema.postgres.sql)
@@ -96,7 +101,7 @@ balances. See [`docs/cloudflare-website.md`](docs/cloudflare-website.md) for the
 API, schema, security notes and deploy commands (`npx wrangler deploy` from
 `cloudflare/`).
 
-### Android wallet (Phase 2)
+### Android wallet (Phase 3)
 
 Start the sandbox ledger first (default endpoint `http://127.0.0.1:8787`), then
 build and install the debug APK:
@@ -109,17 +114,27 @@ cd ../android
 ./tools/build.sh          # → android/out/IBOT-Wallet-phase2-debug.apk
 adb install -r out/IBOT-Wallet-phase2-debug.apk
 
+# Phase 3 PIN-bound vault envelope tests (pure JVM)
+python3 tools/verify_phase3.py
+
 # Java crypto/protocol core ↔ Python reference ↔ ledger parity check
 python3 tools/verify_parity.py
 ```
 
-The app creates a self-custodial Ed25519 wallet on the device, encrypts the seed
-with an AES-256-GCM Android Keystore key, gates access with a 6-digit PIN, and
-signs transfers locally. Use **Receive → Sandbox faucet** to get simulated IBT.
-The default server is `http://127.0.0.1:8787` (change under More → Security).
-See [`docs/phase2-android-wallet.md`](docs/phase2-android-wallet.md) for the full
-design, honest limitations and manual QA checklist. Cleartext HTTP is enabled
-for local development only; use HTTPS for any real deployment.
+The app creates a self-custodial Ed25519 wallet on the device. The seed is
+encrypted with an AES-256-GCM Android Keystore key **and** wrapped in a
+PIN-bound PBKDF2-HMAC-SHA256 (210,000 iterations) + AES-256-GCM envelope, so the
+6-digit PIN is cryptographically required to recover it. Every send requires
+fresh per-transaction authorization: a biometric-bound Keystore EC key on
+Android 11+ with enrolled strong biometrics, otherwise explicit wallet PIN
+confirmation. Phase 2 vaults migrate automatically on first unlock. Use
+**Receive → Sandbox faucet** to get simulated IBT. The default server is
+`http://127.0.0.1:8787` (change under More → Security). See
+[`docs/phase3-keystore-and-auth.md`](docs/phase3-keystore-and-auth.md) for the
+Phase 3 design, test evidence, honest limitations and manual QA checklist, and
+[`docs/phase2-android-wallet.md`](docs/phase2-android-wallet.md) for the base
+wallet screens. Cleartext HTTP is enabled for local development only; use HTTPS
+for any real deployment.
 
 #### Testing between two devices / over the internet
 
@@ -154,7 +169,8 @@ IBOT/
 │   ├── database-schema.md     Tables, invariants, concurrency, immutability, future tables
 │   ├── monetary-protocol.md   Units, supply, identities, transactions, ledger rules, verification
 │   ├── envelope-format.md     .IBT encrypted payment envelope specification (v1)
-│   ├── phase2-android-wallet.md  Phase 2 wallet design, key hierarchy, limits, QA checklist
+│   ├── phase2-android-wallet.md  Phase 2 wallet baseline (superseded key protection)
+│   ├── phase3-keystore-and-auth.md  Phase 3 PIN-bound vault, per-tx Keystore auth, QA checklist
 │   └── cloudflare-website.md  Cloudflare website, accounts, password hashing, deploy notes
 ├── cloudflare/
 │   ├── wrangler.toml          Worker, assets and D1 binding configuration
@@ -170,6 +186,8 @@ IBOT/
 │   │   └── res/               Theme, adaptive launcher icon, status icon
 │   ├── tools/build.sh         Offline Gradle build (ARM aapt2 override) → out/
 │   ├── tools/verify_parity.py Java ↔ Python ↔ ledger parity + settlement check
+│   ├── tools/verify_phase3.py Pure-JVM tests for PIN-bound vault envelope
+│   └── tools/VaultCryptoTest.java  Envelope round-trip/tamper test vectors
 │   └── app/libs/bcprov-jdk18on-1.77.jar
 ├── sql/
 │   └── schema.postgres.sql    PostgreSQL production DDL (+ append-only triggers)
@@ -286,17 +304,21 @@ These are deliberate, documented boundaries — not hidden gaps:
   IBOT will use reservations for online-issued envelopes and bounded, clearly
   disclosed provisional credit for offline transfers (see architecture and threat
   model). No document here claims otherwise.
-- **Phase 2 wallet limits (honest).** The Android wallet encrypts the seed with
-  an Android Keystore AES-256-GCM key (hardware-backed where available), but the
-  Keystore key is **not yet bound to the PIN or biometrics** — the 6-digit PIN is
-  an app-level gate with PBKDF2 verification and lockouts; hardware-bound auth
-  and per-transaction confirmation are Phase 3. There is **no seed export,
-  recovery phrase or backup**: resetting the wallet or losing the device makes
-  the simulated wallet inaccessible. Verification and the verified directory
-  are placeholder screens (Phase 7); the Directory does an exact-address ledger
+- **Phase 3 wallet limits (honest).** The seed is protected by a PIN-bound vault
+  envelope (PBKDF2-HMAC-SHA256 210,000 iterations + AES-256-GCM) layered over an
+  Android Keystore AES-256-GCM key, and sends require fresh per-transaction
+  authorization. However, a 6-digit PIN has low entropy; the Ed25519 seed is
+  still a software key held in memory while unlocked; Keystore-bound biometric
+  authorization needs Android 11+ with an enrolled strong biometric, otherwise
+  the fallback is app-PIN confirmation; and the ledger does not require the
+  local Keystore authorization signature. There is **no seed export, recovery
+  phrase or backup**: resetting the wallet or losing the device makes the
+  simulated wallet inaccessible. Verification and the verified directory are
+  placeholder screens (Phase 7); the Directory does an exact-address ledger
   lookup only and never shows balances. Notifications are generated when the
   app syncs (no push service), support drafts stay on-device, and cleartext HTTP
   is enabled for the local development ledger only. See
+  [`docs/phase3-keystore-and-auth.md`](docs/phase3-keystore-and-auth.md) and
   [`docs/phase2-android-wallet.md`](docs/phase2-android-wallet.md).
 - **Android toolchain choice.** The roadmap listed Kotlin + Jetpack Compose, but
   this offline device had no Kotlin/Compose Gradle plugins cached and limited
@@ -314,8 +336,8 @@ These are deliberate, documented boundaries — not hidden gaps:
 |---|---|---|
 | 1 | Architecture, threat model, DB schema, monetary protocol & reference ledger | **Implemented in this repo** |
 | 2 | Android wallet using simulated IBT (native Java + programmatic Views; Keystore AES-GCM vault, PBKDF2 PIN gate, local signing) + Cloudflare website with secure email/password accounts | **Implemented in this repo** (debug APK + live website) |
-| 3 | Cryptographic identities and signatures integrated with Android Keystore (PIN/biometric-bound keys, per-transaction auth) | Next |
-| 4 | Encrypted `.IBT` payment envelope generate/read UI + codec | Spec ready |
+| 3 | Cryptographic identities and signatures integrated with Android Keystore (PIN-bound vault envelope, biometric-bound per-tx auth with PIN fallback) | **Implemented in this repo** (debug APK; on-device QA checklist in docs) |
+| 4 | Encrypted `.IBT` payment envelope generate/read UI + codec | Next (spec ready) |
 | 5 | Receipt redemption, reservation/claim settlement, duplicate-spend controls | Planned |
 | 6 | Offline Bluetooth / NFC / QR exchange, limits, counters, sync & conflict resolution | Planned |
 | 7 | Verified individual & organisation directory and verification workflow | Planned |
@@ -333,6 +355,7 @@ These are deliberate, documented boundaries — not hidden gaps:
 - [Monetary protocol](docs/monetary-protocol.md)
 - [.IBT payment envelope format](docs/envelope-format.md)
 - [Phase 2 Android wallet](docs/phase2-android-wallet.md)
+- [Phase 3 Keystore & per-transaction authorization](docs/phase3-keystore-and-auth.md)
 - [Cloudflare website and accounts](docs/cloudflare-website.md)
 - [PostgreSQL DDL](sql/schema.postgres.sql)
 

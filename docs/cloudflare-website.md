@@ -10,11 +10,11 @@ separate, self-custodial application.
 - **D1 database:** `ibot-accounts` (`cd5fcadd-62fc-4eed-a15e-6bc28167550d`, region WEUR)
 - **Source:** [`cloudflare/`](../cloudflare/)
 
-## Scope (Phase 2)
+## Scope (Phase 3 website)
 
 Implemented:
 
-- Landing page describing IBOT, its Phase 2 limits, the roadmap and the Android APK download.
+- Landing page describing IBOT, its Phase 3 safeguards/limits, the roadmap and the Android APK download.
 - Signup with full name, email and password validation.
 - Sign-in with email and password, optional 30-day session.
 - Session cookie authentication (`HttpOnly`, `Secure`, `SameSite=Lax`).

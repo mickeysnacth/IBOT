@@ -355,11 +355,9 @@ public class MainActivity extends Activity {
                 String pubB64 = IbotCrypto.b64uEncode(pub);
                 WalletSession s = new WalletSession(seed, id, pubB64, profileJson,
                         IbotProtocol.nowIso());
-                String blob = Vault.encrypt(s.toJson());
-                Vault.setPin(app.prefs, pin);
+                Vault.storeWallet(app.prefs, s.toJson(), pin);
                 String loginId = s.suggestedLoginId();
                 app.prefs.edit()
-                        .putString(Vault.PREF_VAULT_BLOB, blob)
                         .putString(App.KEY_LOGIN_ID, loginId)
                         .remove(App.KEY_PROFILE_DRAFT)
                         .putBoolean(App.KEY_REG_PENDING, true)

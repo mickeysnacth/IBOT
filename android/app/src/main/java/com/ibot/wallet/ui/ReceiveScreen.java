@@ -144,7 +144,7 @@ public class ReceiveScreen extends Screen {
             send.setType("text/plain");
             send.putExtra(Intent.EXTRA_SUBJECT, "My IBOT wallet address");
             send.putExtra(Intent.EXTRA_TEXT, "Send IBT to my IBOT wallet:\n" + a.session.walletId
-                    + "\n\n(IBOT Phase 2: simulated IBT only, no monetary value)");
+                    + "\n\n(IBOT Phase 3: simulated IBT only, no monetary value)");
             a.startActivity(Intent.createChooser(send, "Share wallet address"));
         } catch (Exception e) {
             Ui.copy(a, "Wallet address", a.session.walletId);

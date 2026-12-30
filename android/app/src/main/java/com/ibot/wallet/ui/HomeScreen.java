@@ -152,7 +152,7 @@ public class HomeScreen extends Screen {
         }
         balance.addView(unitRow);
         balance.addView(Ui.spacer(a, 10));
-        balance.addView(Ui.text(a, "Pending 0.00000000 IBT · transfers settle instantly in Phase 2",
+        balance.addView(Ui.text(a, "Pending 0.00000000 IBT · transfers settle instantly in Phase 3",
                 11.5f, Ui.MUTED));
         String updated;
         if (a.lastSyncError != null && a.balanceUnits != null && a.lastBalanceAt > 0) {

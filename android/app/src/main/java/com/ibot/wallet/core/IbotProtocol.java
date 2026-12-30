@@ -50,8 +50,30 @@ public final class IbotProtocol {
         return "tx_" + IbotCrypto.sha256Hex(utf8(TXID_DOMAIN + canonicalTx));
     }
 
-    public static SignedTransfer buildTransfer(
-            byte[] seed, String from, String to, long amountUnits, long nonce, String createdAt) {
+    /** A validated, unsigned transfer ready for per-transaction user authorization. */
+    public static final class TransferDraft {
+        public final String canonical;
+        public final String txId;
+        public final String createdAt;
+        public final String from;
+        public final String to;
+        public final long amountUnits;
+        public final long nonce;
+
+        TransferDraft(String canonical, String txId, String createdAt, String from, String to,
+                      long amountUnits, long nonce) {
+            this.canonical = canonical;
+            this.txId = txId;
+            this.createdAt = createdAt;
+            this.from = from;
+            this.to = to;
+            this.amountUnits = amountUnits;
+            this.nonce = nonce;
+        }
+    }
+
+    public static TransferDraft draftTransfer(
+            String from, String to, long amountUnits, long nonce, String createdAt) {
         if (!IbotCrypto.isValidAddress(from)) {
             throw new IllegalArgumentException("Invalid sender wallet address");
         }
@@ -69,8 +91,18 @@ public final class IbotProtocol {
         }
         String canonical = transferCanonical(from, to, amountUnits, 0L, nonce, createdAt);
         String txId = computeTransferId(canonical);
-        String signature = IbotCrypto.signB64u(seed, utf8(TX_DOMAIN + canonical));
-        return new SignedTransfer(canonical, txId, signature, createdAt, amountUnits, nonce);
+        return new TransferDraft(canonical, txId, createdAt, from, to, amountUnits, nonce);
+    }
+
+    public static SignedTransfer signTransfer(byte[] seed, TransferDraft draft) {
+        String signature = IbotCrypto.signB64u(seed, utf8(TX_DOMAIN + draft.canonical));
+        return new SignedTransfer(draft.canonical, draft.txId, signature, draft.createdAt,
+                draft.amountUnits, draft.nonce);
+    }
+
+    public static SignedTransfer buildTransfer(
+            byte[] seed, String from, String to, long amountUnits, long nonce, String createdAt) {
+        return signTransfer(seed, draftTransfer(from, to, amountUnits, nonce, createdAt));
     }
 
     public static final class SignedTransfer {

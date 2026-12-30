@@ -5,6 +5,12 @@ self-custodial Ed25519 identity on the device and talks to the Phase 1 ledger
 API. **All IBT in this app is simulated development money with no monetary
 value.**
 
+> **Phase 3 update:** key protection has been upgraded. Phase 2 vaults migrate on
+> first unlock to a PIN-bound envelope and sends now require per-transaction
+> biometric or PIN authorization. See
+> [`phase3-keystore-and-auth.md`](phase3-keystore-and-auth.md); the Phase 2 key
+> management description below is retained as historical baseline.
+
 > Trust the transaction, not the screenshot. A transfer is shown as settled
 > only when the ledger returns a settled transaction record with a tx ID, ledger
 > sequence number and hash — never from a local guess or a shared image.

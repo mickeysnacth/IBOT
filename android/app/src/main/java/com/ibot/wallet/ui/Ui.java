@@ -373,6 +373,13 @@ public final class Ui {
     public static AlertDialog customDialog(Context c, String title, View body,
                                            String negative, String positive,
                                            boolean destructive, Runnable onPositive) {
+        return customDialog(c, title, body, negative, positive, destructive, onPositive, null);
+    }
+
+    public static AlertDialog customDialog(Context c, String title, View body,
+                                           String negative, String positive,
+                                           boolean destructive, Runnable onPositive,
+                                           Runnable onNegative) {
         LinearLayout root = col(c);
         root.setPadding(dp(c, 22), dp(c, 20), dp(c, 22), dp(c, 18));
         if (title != null) {
@@ -392,6 +399,7 @@ public final class Ui {
             neg.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
             neg.setOnClickListener(v -> {
                 if (holder[0] != null) holder[0].dismiss();
+                if (onNegative != null) onNegative.run();
             });
             actions.addView(neg);
             actions.addView(hSpacer(c, 4));

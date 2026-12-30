@@ -194,7 +194,7 @@ function homeView() {
   return `
     <section class="hero">
       <div class="hero-copy">
-        <span class="eyebrow">Phase 2 · Simulated IBT</span>
+        <span class="eyebrow">Phase 3 · Simulated IBT</span>
         <h1>Trust the transaction, <span>not the screenshot.</span></h1>
         <p class="lead">IBOT is a self-custodial wallet and transparent ledger for simulated IBT — built around locally signed transfers, an open verification model and a fixed supply of 21 million IBT.</p>
         <div class="hero-actions">
@@ -214,7 +214,7 @@ function homeView() {
         <div class="wallet-address">ibt1q9x4m2k7c5d8p3w6n1v0s9h2j4f7g8t5y6</div>
         <div class="wallet-rows">
           <div class="wallet-row"><span>Signing</span><span>Ed25519 · local</span></div>
-          <div class="wallet-row"><span>Vault</span><span>AES-256-GCM · Keystore</span></div>
+          <div class="wallet-row"><span>Vault</span><span>PIN-bound + Keystore</span></div>
           <div class="wallet-row"><span>Supply cap</span><span>21,000,000 IBT</span></div>
         </div>
         <p class="wallet-note">Illustration only — balances and addresses on the live Android app are generated on your device.</p>
@@ -238,12 +238,12 @@ function homeView() {
         <article class="step">
           <span class="step-num">01</span>
           <h3>Create a wallet</h3>
-          <p>An Ed25519 keypair is generated on the Android device. The seed is encrypted with an AES-256-GCM Keystore key.</p>
+          <p>An Ed25519 keypair is generated on the Android device. The seed is protected by a PIN-bound AES-256-GCM envelope over an Android Keystore key.</p>
         </article>
         <article class="step">
           <span class="step-num">02</span>
           <h3>Sign locally</h3>
-          <p>Transfers are built and signed on the device. The private seed never leaves the wallet.</p>
+          <p>Every transfer requires fresh biometric or PIN authorization, then is built and signed locally. The private seed never leaves the wallet.</p>
         </article>
         <article class="step">
           <span class="step-num">03</span>
@@ -262,14 +262,15 @@ function homeView() {
       <div class="section-head">
         <span class="eyebrow">Security &amp; honest limits</span>
         <h2>Clear about what is protected — and what is not yet built.</h2>
-        <p>Phase 2 is working development software, not a finished bank. These are the safeguards and the limits you should know.</p>
+        <p>Phase 3 is working development software, not a finished bank. These are the safeguards and the limits you should know.</p>
       </div>
       <div class="split">
         <article class="panel">
           <h3>What is in place</h3>
           <ul class="list">
-            <li><strong>Wallet keys:</strong> generated on-device and stored encrypted with a non-exportable Android Keystore key.</li>
-            <li><strong>Local access:</strong> a 6-digit PIN verified against a salted PBKDF2 hash; attempts are rate-limited.</li>
+            <li><strong>Wallet keys:</strong> generated on-device and protected by a PIN-bound PBKDF2 210k + AES-256-GCM envelope over a non-exportable Android Keystore key.</li>
+            <li><strong>Local access:</strong> a 6-digit PIN is cryptographically required to unwrap the vault; attempts are rate-limited.</li>
+            <li><strong>Per-transaction auth:</strong> sends require biometric authorization using a Keystore EC key on Android 11+ (or explicit PIN confirmation as fallback).</li>
             <li><strong>Website passwords:</strong> stored only as salted <strong>PBKDF2-SHA256</strong> hashes (100,000 iterations) in Cloudflare D1. Plaintext passwords are never stored or logged.</li>
             <li><strong>Website sessions:</strong> random session tokens are hashed in D1 and sent in <strong>HttpOnly, Secure, SameSite=Lax</strong> cookies.</li>
             <li><strong>Sign-in protection:</strong> repeated failed logins trigger a temporary lockout; password changes revoke other sessions.</li>
@@ -278,7 +279,7 @@ function homeView() {
         <div class="panel">
           <div class="info-box"><strong>Simulated money only.</strong> No IBT here is real money, and nothing on this site connects to a bank, card or payment provider.</div>
           <ul class="list">
-            <li><strong>No recovery yet:</strong> Phase 2 has no seed export, recovery phrase or cloud backup for the Android wallet.</li>
+            <li><strong>No recovery yet:</strong> Phase 3 has no seed export, recovery phrase or cloud backup for the Android wallet.</li>
             <li><strong>Separate accounts:</strong> this website account is not yet linked to an on-device wallet or ledger balance.</li>
             <li><strong>No email reset yet:</strong> password reset by email is not implemented. Change your password while signed in.</li>
             <li><strong>Later phases:</strong> verification, directory, admin portal, .IBT envelopes and offline transports are planned, not built.</li>
@@ -291,13 +292,13 @@ function homeView() {
       <div class="section-head">
         <span class="eyebrow">Roadmap</span>
         <h2>Ten phases, built in the open.</h2>
-        <p>Phase 1 delivered the ledger and protocol. Phase 2 adds the Android wallet and this Cloudflare-hosted website with secure accounts.</p>
+        <p>Phase 1 delivered the ledger and protocol. Phase 2 added the Android wallet and this Cloudflare-hosted website. Phase 3 adds PIN-bound vault protection and per-transaction Keystore/biometric authorization.</p>
       </div>
       <div class="roadmap">
         <div class="road-item"><span class="road-phase">Phase 1</span><span class="road-title">Architecture, threat model, schema, monetary protocol &amp; reference ledger</span><span class="road-status done">Done</span></div>
         <div class="road-item"><span class="road-phase">Phase 2</span><span class="road-title">Android wallet using simulated IBT + Cloudflare website &amp; accounts</span><span class="road-status done">Done</span></div>
-        <div class="road-item"><span class="road-phase">Phase 3</span><span class="road-title">Cryptographic identities and signatures bound to Android Keystore auth</span><span class="road-status current">Next</span></div>
-        <div class="road-item"><span class="road-phase">Phase 4</span><span class="road-title">Encrypted .IBT payment envelope generate / read UI + codec</span><span class="road-status">Planned</span></div>
+        <div class="road-item"><span class="road-phase">Phase 3</span><span class="road-title">PIN-bound vault envelope + per-transaction biometric/Keystore authorization</span><span class="road-status done">Done</span></div>
+        <div class="road-item"><span class="road-phase">Phase 4</span><span class="road-title">Encrypted .IBT payment envelope generate / read UI + codec</span><span class="road-status current">Next</span></div>
         <div class="road-item"><span class="road-phase">Phase 5</span><span class="road-title">Receipt redemption, reservation / claim settlement, duplicate-spend controls</span><span class="road-status">Planned</span></div>
         <div class="road-item"><span class="road-phase">Phase 6</span><span class="road-title">Offline Bluetooth / NFC / QR exchange, limits and conflict resolution</span><span class="road-status">Planned</span></div>
         <div class="road-item"><span class="road-phase">Phase 7</span><span class="road-title">Verified individual &amp; organisation directory and verification workflow</span><span class="road-status">Planned</span></div>
@@ -310,9 +311,9 @@ function homeView() {
     <section class="section" id="download">
       <div class="download-panel">
         <div>
-          <span class="eyebrow">Android wallet · Phase 2</span>
+          <span class="eyebrow">Android wallet · Phase 3</span>
           <h2>Carry the simulated wallet on your phone.</h2>
-          <p>The debug APK signs transfers locally, encrypts the seed with Android Keystore and talks to the sandbox ledger. Source code is public on GitHub.</p>
+          <p>The debug APK signs transfers locally, protects the seed with a PIN-bound envelope and Android Keystore, and requires biometric or PIN authorization per send. Source code is public on GitHub.</p>
         </div>
         <div class="download-actions">
           <a class="btn btn-primary" href="${APK_URL}" rel="noopener noreferrer">Download APK</a>
@@ -335,7 +336,7 @@ function authAside() {
           <li><strong>Change password</strong> anytime from your dashboard; other sessions are signed out.</li>
         </ul>
       </div>
-      <div class="info-box"><strong>Simulated money only.</strong> IBOT is Phase 2 development software. IBT has no monetary value and this account is not a bank account.</div>
+      <div class="info-box"><strong>Simulated money only.</strong> IBOT is Phase 3 development software. IBT has no monetary value and this account is not a bank account.</div>
     </aside>`;
 }
 
@@ -350,7 +351,7 @@ function loginView() {
         <p>Use the email and password for your IBOT website account.</p>
         <div id="login-error" class="alert alert-error" role="alert" hidden></div>
         <div id="forgot-note" class="alert alert-notice" role="status" hidden>
-          Email password reset is not available yet in Phase 2. You can still change your password from the dashboard if you are signed in, or create a new account with another email.
+          Email password reset is not available yet in Phase 3. You can still change your password from the dashboard if you are signed in, or create a new account with another email.
         </div>
         <form id="login-form" novalidate>
           <label for="login-email">Email address</label>
@@ -405,7 +406,7 @@ function signupView() {
           <button type="submit" class="btn btn-primary btn-block" id="signup-submit">Create account</button>
         </form>
         <p class="auth-switch">Already have an account? <a href="/login" data-link>Sign in</a></p>
-        <p class="security-note">By creating an account you agree that IBT is simulated and carries no monetary value. Phase 2 has no email password reset.</p>
+        <p class="security-note">By creating an account you agree that IBT is simulated and carries no monetary value. Phase 3 has no email password reset.</p>
       </div>
     </section>`;
 }
@@ -469,7 +470,7 @@ function accountView() {
       <div class="panel dash-cta">
         <div>
           <h3>Android wallet</h3>
-          <p>The Phase 2 Android wallet keeps its Ed25519 keys on your device and uses a separate local ledger endpoint. Website accounts and wallet keys are not linked yet.</p>
+          <p>The Phase 3 Android wallet keeps its Ed25519 keys on your device with PIN-bound vault protection and per-send biometric or PIN authorization. Website accounts and wallet keys are not linked yet.</p>
         </div>
         <a class="btn btn-ghost" href="${APK_URL}" rel="noopener noreferrer">Download APK</a>
       </div>

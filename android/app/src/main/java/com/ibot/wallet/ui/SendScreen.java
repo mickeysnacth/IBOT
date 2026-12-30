@@ -15,6 +15,7 @@ import com.ibot.wallet.core.IbotCrypto;
 import com.ibot.wallet.core.IbotProtocol;
 import com.ibot.wallet.core.IbotUnits;
 import com.ibot.wallet.data.ApiClient;
+import com.ibot.wallet.data.WalletSession;
 
 import org.json.JSONObject;
 
@@ -268,9 +269,11 @@ public class SendScreen extends Screen {
         body.addView(Ui.keyValue(a, "Amount", IbotUnits.formatIbt(amount) + " IBT"));
         body.addView(Ui.keyValue(a, "Fee", "0 IBT"));
         body.addView(Ui.keyValue(a, "Network", "IBOT ledger · sandbox · simulated IBT"));
+        body.addView(Ui.keyValue(a, "Authorization", PerTxAuth.methodLabel(a)));
         body.addView(Ui.spacer(a, 6));
-        body.addView(Ui.text(a, "Signing happens on this device. The transfer is final once the "
-                + "ledger settles it; there is no cancel after that.", 11.5f, Ui.AMBER));
+        body.addView(Ui.text(a, "After reviewing, you must authorize this exact transfer with a "
+                + "fresh biometric or wallet PIN confirmation. Signing happens on this device and "
+                + "the transfer is final once the ledger settles it.", 11.5f, Ui.AMBER));
 
         Ui.customDialog(a, "Review transfer", body, "Cancel", "Sign & send", false,
                 () -> submit(to, amount));
@@ -281,11 +284,10 @@ public class SendScreen extends Screen {
             return;
         }
         sending = true;
-        final android.app.AlertDialog progress = Ui.progress(a, "Sending transfer");
-        final byte[] seed = a.session.seed;
         final String myId = a.session.walletId;
+        final android.app.AlertDialog preparing = Ui.progress(a, "Preparing transfer");
         a.app.io.execute(() -> {
-            JSONObject record = null;
+            IbotProtocol.TransferDraft draft = null;
             String errorCode = null;
             String errorMessage = null;
             try {
@@ -297,12 +299,80 @@ public class SendScreen extends Screen {
                     errorMessage = "Your available balance is " + IbotUnits.formatIbt(freshBalance)
                             + " IBT, which is less than " + IbotUnits.formatIbt(amountUnits) + " IBT.";
                 } else {
-                    String createdAt = IbotProtocol.nowIso();
-                    IbotProtocol.SignedTransfer tx = IbotProtocol.buildTransfer(
-                            seed, myId, to, amountUnits, nonce, createdAt);
-                    JSONObject resp = a.app.api.submitTransfer(tx.toEnvelopeJson());
-                    record = resp.getJSONObject("transaction");
+                    draft = IbotProtocol.draftTransfer(
+                            myId, to, amountUnits, nonce, IbotProtocol.nowIso());
                 }
+            } catch (ApiClient.ApiException e) {
+                errorCode = e.code;
+                errorMessage = e.getMessage();
+            } catch (Exception e) {
+                errorCode = "LOCAL_ERROR";
+                errorMessage = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            final IbotProtocol.TransferDraft fDraft = draft;
+            final String fCode = errorCode;
+            final String fMsg = errorMessage;
+            a.app.main.post(() -> {
+                try {
+                    preparing.dismiss();
+                } catch (Exception ignored) {
+                }
+                if (fDraft == null) {
+                    sending = false;
+                    onFailed(fCode == null ? "LOCAL_ERROR" : fCode, fMsg);
+                    return;
+                }
+                if (a.session == null) {
+                    sending = false;
+                    Ui.dialog(a, "Wallet locked",
+                            "The wallet locked before authorization. Nothing was sent.", "OK", null);
+                    return;
+                }
+                try {
+                    PerTxAuth.request(a, fDraft, new PerTxAuth.Callback() {
+                        @Override
+                        public void onAuthorized() {
+                            signAndSubmit(fDraft);
+                        }
+
+                        @Override
+                        public void onDenied(String message) {
+                            sending = false;
+                            Ui.dialog(a, "Transfer not authorized",
+                                    (message == null ? "Authorization was not completed." : message)
+                                            + "\n\nNo transaction was submitted.", "OK", null);
+                        }
+                    });
+                } catch (Exception e) {
+                    sending = false;
+                    Ui.dialog(a, "Transfer not authorized",
+                            "Authorization could not start: " + e.getMessage()
+                                    + "\n\nNo transaction was submitted.", "OK", null);
+                }
+            });
+        });
+    }
+
+    private void signAndSubmit(IbotProtocol.TransferDraft draft) {
+        if (a.session == null) {
+            sending = false;
+            Ui.dialog(a, "Wallet locked",
+                    "The wallet locked before signing. Nothing was sent.", "OK", null);
+            return;
+        }
+        final WalletSession ws = a.session;
+        final android.app.AlertDialog progress = Ui.progress(a, "Signing & sending");
+        a.app.io.execute(() -> {
+            JSONObject record = null;
+            String errorCode = null;
+            String errorMessage = null;
+            try {
+                if (a.session != ws || a.session == null) {
+                    throw new IllegalStateException("Wallet locked before signing");
+                }
+                IbotProtocol.SignedTransfer tx = IbotProtocol.signTransfer(ws.seed, draft);
+                JSONObject resp = a.app.api.submitTransfer(tx.toEnvelopeJson());
+                record = resp.getJSONObject("transaction");
             } catch (ApiClient.ApiException e) {
                 errorCode = e.code;
                 errorMessage = e.getMessage();
@@ -320,7 +390,7 @@ public class SendScreen extends Screen {
                 } catch (Exception ignored) {
                 }
                 if (fRecord != null) {
-                    onSettled(fRecord, to, amountUnits);
+                    onSettled(fRecord, draft.to, draft.amountUnits);
                 } else {
                     onFailed(fCode, fMsg);
                 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Phase 2 IBOT Android wallet debug APK.
+# Builds the Phase 3 IBOT Android wallet debug APK.
 #
 # On this ARM device the x86-64 aapt2 shipped with build-tools cannot run
 # natively, so the build uses /opt/aapt2 (qemu-x86_64 wrapper) via Gradle's

@@ -37,7 +37,7 @@ public final class AuthScreens {
     }
 
     private static String versionFooter() {
-        return "IBOT Phase 2 · simulated IBT with no monetary value · v0.2.1";
+        return "IBOT Phase 3 · simulated IBT with no monetary value · v0.3.0";
     }
 
     // ---------------------------------------------------------------- welcome
@@ -76,7 +76,7 @@ public final class AuthScreens {
 
             page.addView(Ui.infoBox(a,
                     "SIMULATED MONEY ONLY",
-                    "This is Phase 2 of IBOT. IBT balances are simulated development "
+                    "This is Phase 3 of IBOT. IBT balances are simulated development "
                             + "money with no monetary value and no exchange rate. No bank "
                             + "account, real card or real funds are connected.",
                     Ui.AMBER, Ui.AMBER_BG));
@@ -86,17 +86,18 @@ public final class AuthScreens {
             card.addView(Ui.bold(a, "Self-custodial wallet", 15, Ui.TEXT));
             card.addView(Ui.spacer(a, 8));
             card.addView(Ui.text(a, "• Your Ed25519 wallet keys are generated on this device.\n"
-                    + "• The seed is encrypted with an AES-256-GCM key held in Android Keystore.\n"
+                    + "• The seed is protected by a PIN-bound envelope and an AES-256-GCM Android Keystore key.\n"
                     + "• You sign in with your email, phone or wallet ID and a 6-digit PIN.\n"
-                    + "• Transfers are signed locally and verified by the ledger.", 13.5f, Ui.MUTED));
+                    + "• Every send requires biometric or PIN authorization before local signing.", 13.5f, Ui.MUTED));
             page.addView(card);
             page.addView(Ui.spacer(a, 12));
 
             page.addView(Ui.infoBox(a,
-                    "PHASE 2 SCOPE",
-                    "Receiving simulated IBT from the sandbox faucet, sending signed transfers, "
-                            + "and reading the ledger. Recovery/export, .IBT envelopes, offline "
-                            + "exchange and identity verification are later phases.",
+                    "PHASE 3 SCOPE",
+                    "PIN-bound vault protection, keystore-backed per-transaction authorization "
+                            + "(biometric where available, wallet PIN fallback), sending signed "
+                            + "simulated IBT transfers, and reading the ledger. Recovery/export, "
+                            + ".IBT envelopes, offline exchange and identity verification are later phases.",
                     Ui.MUTED, Ui.PANEL));
             page.addView(Ui.spacer(a, 26));
 
@@ -133,7 +134,7 @@ public final class AuthScreens {
             page.addView(Ui.bold(a, "Who is this wallet for?", 24, Ui.TEXT));
             page.addView(Ui.spacer(a, 6));
             page.addView(Ui.text(a, "This shapes your profile and the display name the ledger "
-                    + "stores with your wallet. You can only pick one type per wallet in Phase 2.",
+                    + "stores with your wallet. You can only pick one type per wallet in Phase 3.",
                     13.5f, Ui.MUTED));
             page.addView(Ui.spacer(a, 22));
 
@@ -385,8 +386,9 @@ public final class AuthScreens {
             LinearLayout page = Ui.page(a);
             page.addView(Ui.bold(a, "Set a 6-digit PIN", 24, Ui.TEXT));
             page.addView(Ui.spacer(a, 6));
-            page.addView(Ui.text(a, "The PIN gates this wallet on this device. It is verified "
-                    + "against a salted PBKDF2 hash and is never sent to the ledger.",
+            page.addView(Ui.text(a, "The PIN encrypts the wallet vault on this device with a "
+                    + "PIN-bound AES-256-GCM envelope (PBKDF2-HMAC-SHA256) layered over Android "
+                    + "Keystore encryption. It is never sent to the ledger.",
                     13.5f, Ui.MUTED));
             page.addView(Ui.spacer(a, 20));
 
@@ -403,7 +405,7 @@ public final class AuthScreens {
             page.addView(Ui.spacer(a, 18));
 
             page.addView(Ui.infoBox(a,
-                    "NO RECOVERY IN PHASE 2",
+                    "NO RECOVERY IN PHASE 3",
                     "There is no seed export, recovery phrase or cloud backup yet. If you forget "
                             + "the PIN, reset the wallet or lose this device, the wallet cannot be "
                             + "restored — and its simulated IBT is lost. Export/recovery is planned "
@@ -578,8 +580,9 @@ public final class AuthScreens {
             page.addView(newWrap);
             page.addView(Ui.spacer(a, 14));
 
-            TextView security = Ui.text(a, "Encrypted with Android Keystore\nYour PIN is "
-                    + "verified on this device and never sent to the ledger.", 11.5f, Ui.MUTED);
+            TextView security = Ui.text(a, "PIN-bound vault encryption + Android Keystore\n"
+                    + "Your PIN is never sent to the ledger. Sends require biometric or PIN "
+                    + "authorization on this device.", 11.5f, Ui.MUTED);
             security.setGravity(Gravity.CENTER);
             security.setLineSpacing(Ui.dp(a, 3), 1f);
             page.addView(security);
@@ -602,8 +605,8 @@ public final class AuthScreens {
 
         private void showForgotPin() {
             Ui.dialog(a, "Forgot PIN?",
-                    "There is no PIN recovery in Phase 2. Resetting the local wallet permanently "
-                            + "erases the encrypted wallet, its Keystore key and cached transactions "
+                    "There is no PIN recovery in Phase 3. Resetting the local wallet permanently "
+                            + "erases the encrypted wallet, its Keystore keys and cached transactions "
                             + "on this device, and its simulated IBT becomes inaccessible. This cannot "
                             + "be undone.",
                     "Reset wallet", () -> {
@@ -615,7 +618,7 @@ public final class AuthScreens {
         private void confirmNewWallet() {
             Ui.dialog(a, "Replace this local wallet?",
                     "Creating a new wallet erases the existing wallet on this device, including its "
-                            + "encrypted seed, PIN and cached history. Phase 2 has no backup or recovery, "
+                            + "encrypted seed, PIN and cached history. Phase 3 has no backup or recovery, "
                             + "so the current simulated IBT would be inaccessible.",
                     "Erase & continue", () -> {
                         ticker.removeCallbacksAndMessages(null);
@@ -697,33 +700,40 @@ public final class AuthScreens {
             unlock.setAlpha(0.6f);
             unlock.setText("Signing in…");
             a.app.io.execute(() -> {
-                boolean pinOk = Vault.verifyPin(a.app.prefs, entered);
+                boolean pinOk = false;
                 WalletSession s = null;
                 String err = null;
+                boolean corrupt = false;
+                boolean lockedNow = false;
                 boolean idOk = false;
-                if (pinOk) {
-                    try {
-                        String blob = a.app.prefs.getString(Vault.PREF_VAULT_BLOB, null);
-                        if (blob == null) {
-                            err = "No wallet is stored on this device.";
-                        } else {
-                            WalletSession candidate = WalletSession.fromJson(Vault.decrypt(blob));
-                            idOk = candidate.identifierMatches(idText);
-                            if (idOk) {
-                                s = candidate;
-                            } else {
-                                err = "That email, phone, name or wallet ID does not match the "
-                                        + "wallet saved on this device.";
-                            }
-                        }
-                    } catch (Exception e) {
-                        err = "The stored wallet could not be decrypted on this device. "
-                                + (e.getMessage() == null ? "" : e.getMessage());
+                try {
+                    String json = Vault.openWallet(a.app.prefs, entered);
+                    pinOk = true;
+                    WalletSession candidate = WalletSession.fromJson(json);
+                    idOk = candidate.identifierMatches(idText);
+                    if (idOk) {
+                        s = candidate;
+                    } else {
+                        err = "That email, phone, name or wallet ID does not match the "
+                                + "wallet saved on this device.";
                     }
+                } catch (Vault.LockedException e) {
+                    lockedNow = true;
+                } catch (Vault.BadPinException e) {
+                    lockedNow = e.lockUntilMillis > System.currentTimeMillis();
+                } catch (Vault.CorruptException e) {
+                    corrupt = true;
+                    err = e.getMessage();
+                } catch (Exception e) {
+                    corrupt = true;
+                    err = "The stored wallet could not be opened on this device. "
+                            + (e.getMessage() == null ? "" : e.getMessage());
                 }
-                final boolean ok = pinOk;
+                final boolean fPinOk = pinOk;
                 final WalletSession fs = s;
                 final String ferr = err;
+                final boolean fCorrupt = corrupt;
+                final boolean fLockedNow = lockedNow;
                 final boolean fIdOk = idOk;
                 final String typedId = idText;
                 final int remaining = Vault.remainingAttempts(a.app.prefs);
@@ -753,17 +763,17 @@ public final class AuthScreens {
                         return;
                     }
                     pin.setText("");
-                    if (ok && !fIdOk) {
+                    if (fPinOk && !fIdOk) {
                         status.setText("Identifier does not match this wallet");
-                    } else if (ferr != null) {
-                        status.setText(ferr);
-                        Ui.dialog(a, "Wallet cannot be opened", ferr
-                                + "\n\nYou can reset the local wallet and start over. Phase 2 has "
+                    } else if (fCorrupt) {
+                        status.setText(ferr == null ? "Wallet cannot be opened" : ferr);
+                        Ui.dialog(a, "Wallet cannot be opened", (ferr == null
+                                ? "The stored wallet could not be decrypted on this device."
+                                : ferr)
+                                + "\n\nYou can reset the local wallet and start over. Phase 3 has "
                                 + "no recovery.", "Reset local wallet",
                                 () -> a.deleteLocalWallet(), "Cancel", null);
-                    } else if (ok) {
-                        status.setText("Sign in failed");
-                    } else if (lockUntil > System.currentTimeMillis()) {
+                    } else if (fLockedNow || lockUntil > System.currentTimeMillis()) {
                         startTicker();
                     } else {
                         status.setText("Incorrect PIN · " + remaining + " attempt"

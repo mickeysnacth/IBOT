@@ -20,6 +20,7 @@ import com.ibot.wallet.core.IbotCrypto;
 import com.ibot.wallet.core.IbotProtocol;
 import com.ibot.wallet.data.ApiClient;
 import com.ibot.wallet.data.LocalDb;
+import com.ibot.wallet.data.TxAuthorizer;
 import com.ibot.wallet.data.Vault;
 
 import org.json.JSONArray;
@@ -96,7 +97,7 @@ public final class MoreScreens {
             LinearLayout badges = Ui.row(a);
             badges.addView(Ui.chip(a, "UNVERIFIED", Ui.AMBER, Ui.AMBER_BG));
             badges.addView(Ui.hSpacer(a, 8));
-            badges.addView(Ui.chip(a, "PHASE 2 WALLET", Ui.MUTED, Ui.PANEL2));
+            badges.addView(Ui.chip(a, "PHASE 3 WALLET", Ui.MUTED, Ui.PANEL2));
             profile.addView(badges);
             profile.setClickable(true);
             profile.setOnClickListener(v -> a.push(new ProfileScreen(a)));
@@ -137,7 +138,7 @@ public final class MoreScreens {
                             + "Fixed supply cap: 21,000,000 IBT · 8 decimals. Trust the transaction, "
                             + "not the screenshot.", Ui.AMBER, Ui.AMBER_BG));
             page.addView(Ui.spacer(a, 16));
-            TextView foot = Ui.text(a, "IBOT Wallet v0.2.1-phase2 · Phase 2 of 10", 11.5f, Ui.MUTED);
+            TextView foot = Ui.text(a, "IBOT Wallet v0.3.0-phase3 · Phase 3 of 10", 11.5f, Ui.MUTED);
             foot.setGravity(Gravity.CENTER);
             page.addView(foot);
             return Ui.scroll(a, page);
@@ -198,7 +199,7 @@ public final class MoreScreens {
             status.setPadding(Ui.dp(a, 18), Ui.dp(a, 16), Ui.dp(a, 18), Ui.dp(a, 16));
             status.addView(Ui.chip(a, "NOT VERIFIED", Ui.AMBER, 0x00000000));
             status.addView(Ui.spacer(a, 8));
-            status.addView(Ui.bold(a, "Identity verification is not available in Phase 2", 17, Ui.TEXT));
+            status.addView(Ui.bold(a, "Identity verification is not available until Phase 7", 17, Ui.TEXT));
             status.addView(Ui.spacer(a, 6));
             status.addView(Ui.text(a, "There is no document upload, selfie check or submission here. "
                     + "This wallet is labelled UNVERIFIED everywhere in the app.", 13, Ui.TEXT));
@@ -231,7 +232,7 @@ public final class MoreScreens {
             page.addView(Ui.infoBox(a, "PRESENCE IS NOT VERIFICATION",
                     "If your wallet is registered, it appears on the public ledger with a balance. "
                             + "That only proves a key exists — it does not mean IBOT has checked who "
-                            + "owns it. Nobody is verified in Phase 2.", Ui.MUTED, Ui.PANEL));
+                            + "owns it. Nobody is verified in Phase 3.", Ui.MUTED, Ui.PANEL));
             return Ui.scroll(a, page);
         }
 
@@ -538,17 +539,38 @@ public final class MoreScreens {
             keyCard.addView(Ui.spacer(a, 8));
             keyCard.addView(Ui.mono(a, Vault.keySecuritySummary(), 11.5f, Ui.MUTED));
             keyCard.addView(Ui.spacer(a, 10));
-            keyCard.addView(Ui.text(a, "Your Ed25519 seed is encrypted with AES-256-GCM under a "
-                    + "non-exportable Android Keystore key. The 6-digit PIN is verified against a "
-                    + "PBKDF2-HMAC-SHA256 hash and limits app access with escalating lockouts.",
-                    12.5f, Ui.MUTED));
+            keyCard.addView(Ui.text(a, "Your Ed25519 seed is protected by two layers: a PIN-bound "
+                    + "AES-256-GCM envelope (PBKDF2-HMAC-SHA256, 210,000 iterations) wrapped around a "
+                    + "ciphertext held by a non-exportable Android Keystore key. A wrong PIN cannot "
+                    + "unwrap the vault even if the app PIN check is bypassed. Phase 2 vaults migrate "
+                    + "to this format on first unlock.", 12.5f, Ui.MUTED));
             keyCard.addView(Ui.spacer(a, 8));
-            keyCard.addView(Ui.infoBox(a, "PHASE 2 HONEST LIMITS",
-                    "The Keystore key is not bound to your PIN or biometrics yet, so the PIN is an "
-                            + "app-level gate. Biometric unlock and per-transaction confirmation are "
-                            + "Phase 3. No seed export or recovery exists yet.",
+            keyCard.addView(Ui.infoBox(a, "PHASE 3 HONEST LIMITS",
+                    "A 6-digit PIN has low entropy and the Ed25519 seed is still a software key held "
+                            + "in memory while the wallet is unlocked. Every send requires a fresh "
+                            + "Keystore biometric authorization when available; otherwise the app falls "
+                            + "back to explicit PIN confirmation. No seed export or recovery exists yet.",
                     Ui.AMBER, Ui.AMBER_BG));
             page.addView(keyCard);
+            page.addView(Ui.spacer(a, 14));
+
+            LinearLayout txCard = Ui.card(a, null);
+            LinearLayout txHead = Ui.row(a);
+            txHead.addView(Ui.bold(a, "Per-transaction authorization", 16, Ui.TEXT));
+            txHead.addView(Ui.grow(a));
+            boolean bio = TxAuthorizer.biometricReady(a);
+            txHead.addView(Ui.chip(a, bio ? "BIOMETRIC" : "PIN FALLBACK",
+                    bio ? Ui.ACCENT : Ui.AMBER, bio ? Ui.ACCENT_BG : Ui.AMBER_BG));
+            txCard.addView(txHead);
+            txCard.addView(Ui.spacer(a, 8));
+            txCard.addView(Ui.mono(a, TxAuthorizer.keySecuritySummary(), 11.5f, Ui.MUTED));
+            txCard.addView(Ui.spacer(a, 10));
+            txCard.addView(Ui.text(a, "Every transfer needs fresh approval. With a secure lock screen "
+                    + "and enrolled biometric on Android 11+, a non-exportable Keystore EC key signs "
+                    + "the exact transaction challenge only after BiometricPrompt succeeds. On this "
+                    + "device the active method is: " + PerTxAuth.methodLabel(a) + ".",
+                    12.5f, Ui.MUTED));
+            page.addView(txCard);
             page.addView(Ui.spacer(a, 14));
 
             // Security controls
@@ -615,7 +637,7 @@ public final class MoreScreens {
             ep.addView(Ui.smallButton(a, "Change endpoint", false, v -> changeEndpoint()));
             page.addView(ep);
             page.addView(Ui.spacer(a, 14));
-            page.addView(Ui.text(a, "Wallet v0.2.1-phase2 · Android " + Build.VERSION.RELEASE
+            page.addView(Ui.text(a, "Wallet v0.3.0-phase3 · Android " + Build.VERSION.RELEASE
                     + " · " + Build.MODEL, 11.5f, Ui.MUTED));
             return Ui.scroll(a, page);
         }
@@ -653,17 +675,25 @@ public final class MoreScreens {
                     return;
                 }
                 a.app.io.execute(() -> {
-                    boolean ok = Vault.verifyPin(a.app.prefs, current);
-                    if (ok) {
-                        Vault.setPin(a.app.prefs, next);
+                    String error = null;
+                    try {
+                        Vault.changePin(a.app.prefs, current, next);
+                    } catch (Vault.BadPinException e) {
+                        error = "The current PIN is incorrect. Attempts remaining: "
+                                + e.remainingAttempts;
+                    } catch (Vault.LockedException e) {
+                        error = "PIN entry is temporarily locked. Try again shortly.";
+                    } catch (Vault.VaultException e) {
+                        error = e.getMessage() == null ? "PIN could not be changed" : e.getMessage();
+                    } catch (Exception e) {
+                        error = "PIN could not be changed on this device.";
                     }
+                    final String fError = error;
                     a.app.main.post(() -> {
-                        if (ok) {
-                            Ui.toast(a, "PIN changed");
+                        if (fError == null) {
+                            Ui.toast(a, "PIN changed · vault re-wrapped");
                         } else {
-                            Ui.dialog(a, "PIN not changed",
-                                    "The current PIN is incorrect. Attempts remaining: "
-                                            + Vault.remainingAttempts(a.app.prefs), "OK", null);
+                            Ui.dialog(a, "PIN not changed", fError, "OK", null);
                         }
                     });
                 });
@@ -859,7 +889,7 @@ public final class MoreScreens {
             LinearLayout draftCard = Ui.card(a, null);
             draftCard.addView(Ui.bold(a, "Support draft", 16, Ui.TEXT));
             draftCard.addView(Ui.spacer(a, 4));
-            draftCard.addView(Ui.text(a, "There is no support backend in Phase 2. Drafts are saved "
+            draftCard.addView(Ui.text(a, "There is no support backend in Phase 3. Drafts are saved "
                     + "only on this device and are never sent anywhere.", 12.5f, Ui.MUTED));
             draftCard.addView(Ui.spacer(a, 10));
             subject = Ui.input(a, "Subject", InputType.TYPE_CLASS_TEXT
@@ -896,13 +926,13 @@ public final class MoreScreens {
             l.addView(Ui.bold(a, "Frequently asked", 16, Ui.TEXT));
             l.addView(Ui.spacer(a, 10));
             addQa(l, "Is IBT real money?",
-                    "No. Phase 2 uses simulated IBT only. It has no monetary value, no exchange rate "
+                    "No. Phase 3 uses simulated IBT only. It has no monetary value, no exchange rate "
                             + "and is not connected to any bank account or payment provider.");
             addQa(l, "How do I get IBT to test with?",
                     "Open Receive and use the sandbox faucet. It issues simulated IBT to your wallet "
                             + "and is disabled when the ledger runs in production mode.");
             addQa(l, "Can I recover my wallet if I forget my PIN?",
-                    "Not in Phase 2. There is no export, recovery phrase or backup. Resetting the "
+                    "Not in Phase 3. There is no export, recovery phrase or backup. Resetting the "
                             + "wallet or losing the device makes this simulated wallet inaccessible. "
                             + "Recovery is planned for a later phase.");
             addQa(l, "Why did a payment not go through?",
@@ -921,7 +951,7 @@ public final class MoreScreens {
 
         private String diagnostics(MainActivity a) {
             StringBuilder sb = new StringBuilder();
-            sb.append("IBOT Wallet 0.2.1-phase2\n");
+            sb.append("IBOT Wallet 0.3.0-phase3\n");
             sb.append("Android ").append(Build.VERSION.RELEASE).append(" (SDK ")
                     .append(Build.VERSION.SDK_INT).append(") · ").append(Build.MANUFACTURER)
                     .append(" ").append(Build.MODEL).append("\n");
@@ -940,6 +970,10 @@ public final class MoreScreens {
                     .append(a.app.prefs.getBoolean(App.KEY_REG_PENDING, false)).append("\n");
             sb.append("Cached transactions: ").append(a.app.db.listTransactions(null, 1000).size()).append("\n");
             sb.append("Keystore: ").append(Vault.keySecuritySummary().replace("\n", " · ")).append("\n");
+            sb.append("Vault format: ").append(Vault.isPinProtectedVault(a.app.prefs)
+                    ? "v2 PIN-bound envelope" : "v1 legacy (migrates on next unlock)").append("\n");
+            sb.append("Per-tx auth: ").append(PerTxAuth.methodLabel(a)).append(" · ")
+                    .append(TxAuthorizer.keySecuritySummary().replace("\n", " · ")).append("\n");
             sb.append("Ledger mode: sandbox (simulated IBT, no monetary value)");
             return sb.toString();
         }
