@@ -137,7 +137,7 @@ public final class MoreScreens {
                             + "Fixed supply cap: 21,000,000 IBT · 8 decimals. Trust the transaction, "
                             + "not the screenshot.", Ui.AMBER, Ui.AMBER_BG));
             page.addView(Ui.spacer(a, 16));
-            TextView foot = Ui.text(a, "IBOT Wallet v0.2.0-phase2 · Phase 2 of 10", 11.5f, Ui.MUTED);
+            TextView foot = Ui.text(a, "IBOT Wallet v0.2.1-phase2 · Phase 2 of 10", 11.5f, Ui.MUTED);
             foot.setGravity(Gravity.CENTER);
             page.addView(foot);
             return Ui.scroll(a, page);
@@ -615,7 +615,7 @@ public final class MoreScreens {
             ep.addView(Ui.smallButton(a, "Change endpoint", false, v -> changeEndpoint()));
             page.addView(ep);
             page.addView(Ui.spacer(a, 14));
-            page.addView(Ui.text(a, "Wallet v0.2.0-phase2 · Android " + Build.VERSION.RELEASE
+            page.addView(Ui.text(a, "Wallet v0.2.1-phase2 · Android " + Build.VERSION.RELEASE
                     + " · " + Build.MODEL, 11.5f, Ui.MUTED));
             return Ui.scroll(a, page);
         }
@@ -921,7 +921,7 @@ public final class MoreScreens {
 
         private String diagnostics(MainActivity a) {
             StringBuilder sb = new StringBuilder();
-            sb.append("IBOT Wallet 0.2.0-phase2\n");
+            sb.append("IBOT Wallet 0.2.1-phase2\n");
             sb.append("Android ").append(Build.VERSION.RELEASE).append(" (SDK ")
                     .append(Build.VERSION.SDK_INT).append(") · ").append(Build.MANUFACTURER)
                     .append(" ").append(Build.MODEL).append("\n");

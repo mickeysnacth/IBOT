@@ -27,7 +27,7 @@ reference implementation by `android/tools/verify_parity.py`.
 | Feature | Behaviour |
 |---|---|
 | Onboarding | Welcome → account type (Individual / Organisation) → profile → 6-digit PIN → wallet created locally, registered on the ledger when reachable |
-| Lock screen | 6-digit PIN, PBKDF2-HMAC-SHA256 verification, escalating lockout, optional reset of local wallet, 45 s auto-lock in background |
+| Login screen | Email, phone, display name or wallet ID plus a 6-digit PIN, show/hide toggle, inline errors, lockout countdown (5 wrong PINs → 30 s), forged-PIN reset flow, guarded replace-wallet path, 45 s auto-lock in background |
 | Home | Live balance from the ledger, cached balance marked as cached when offline, wallet address, received/sent totals from cached settled txs, recent activity |
 | Send | Validates the address checksum, checks the recipient exists/active on the ledger, fetches fresh balance + nonce, signs locally with Ed25519, submits, shows the ledger receipt; handles nonce mismatch / insufficient funds / frozen / offline honestly |
 | Receive | Full address with copy/share; **sandbox faucet** issues simulated IBT (dev-only, clearly labelled, disabled in production ledger mode) |

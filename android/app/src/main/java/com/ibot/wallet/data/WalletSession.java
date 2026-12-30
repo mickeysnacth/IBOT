@@ -1,5 +1,9 @@
 package com.ibot.wallet.data;
 
+import org.json.JSONObject;
+
+import java.util.Locale;
+
 /** In-memory unlocked wallet session. The seed is wiped on lock. */
 public final class WalletSession {
     public final byte[] seed;
@@ -51,5 +55,55 @@ public final class WalletSession {
         } catch (org.json.JSONException | IllegalArgumentException e) {
             throw new IllegalStateException("Stored wallet data is invalid: " + e.getMessage());
         }
+    }
+
+    /** Suggested login identifier for this wallet: email, then phone, then name, then wallet ID. */
+    public String suggestedLoginId() {
+        try {
+            JSONObject p = new JSONObject(profileJson);
+            String email = p.optString("email", "").trim();
+            if (!email.isEmpty()) return email;
+            String phone = p.optString("phone", "").trim();
+            if (!phone.isEmpty()) return phone;
+            String name = p.optString("display_name", "").trim();
+            if (!name.isEmpty()) return name;
+        } catch (Exception ignored) {
+        }
+        return walletId;
+    }
+
+    /** True if the typed identifier matches this wallet's email, phone, display name or wallet ID. */
+    public boolean identifierMatches(String entered) {
+        String e = norm(entered);
+        if (e.isEmpty()) {
+            return false;
+        }
+        if (e.equals(walletId.toLowerCase(Locale.US))) {
+            return true;
+        }
+        try {
+            JSONObject p = new JSONObject(profileJson);
+            if (e.equals(norm(p.optString("email", "")))) return true;
+            if (e.equals(norm(p.optString("display_name", "")))) return true;
+            String typedPhone = phoneDigits(entered);
+            String savedPhone = phoneDigits(p.optString("phone", ""));
+            if (!typedPhone.isEmpty() && typedPhone.equals(savedPhone)) return true;
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    private static String norm(String s) {
+        return s == null ? "" : s.trim().toLowerCase(Locale.US);
+    }
+
+    private static String phoneDigits(String s) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if ((ch >= '0' && ch <= '9') || ch == '+') b.append(ch);
+        }
+        return b.toString();
     }
 }

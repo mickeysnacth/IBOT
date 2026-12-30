@@ -26,6 +26,7 @@ public class App extends Application {
     public static final String KEY_NOTIF_LAST_SEQ = "notif_last_seq";
     public static final String KEY_NOTIF_BASELINED = "notif_baselined";
     public static final String KEY_PROFILE_DRAFT = "profile_draft_enc";
+    public static final String KEY_LOGIN_ID = "login_id";
     public static final String DEFAULT_SERVER = "http://127.0.0.1:8787";
     public static final String CHANNEL_PAYMENTS = "payments";
 

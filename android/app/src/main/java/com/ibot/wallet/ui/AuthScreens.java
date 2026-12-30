@@ -6,6 +6,7 @@ import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.text.method.PasswordTransformationMethod;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -36,7 +37,7 @@ public final class AuthScreens {
     }
 
     private static String versionFooter() {
-        return "IBOT Phase 2 · simulated IBT with no monetary value · v0.2.0";
+        return "IBOT Phase 2 · simulated IBT with no monetary value · v0.2.1";
     }
 
     // ---------------------------------------------------------------- welcome
@@ -86,7 +87,7 @@ public final class AuthScreens {
             card.addView(Ui.spacer(a, 8));
             card.addView(Ui.text(a, "• Your Ed25519 wallet keys are generated on this device.\n"
                     + "• The seed is encrypted with an AES-256-GCM key held in Android Keystore.\n"
-                    + "• A 6-digit PIN gates access to the app.\n"
+                    + "• You sign in with your email, phone or wallet ID and a 6-digit PIN.\n"
                     + "• Transfers are signed locally and verified by the ledger.", 13.5f, Ui.MUTED));
             page.addView(card);
             page.addView(Ui.spacer(a, 12));
@@ -227,14 +228,14 @@ public final class AuthScreens {
                 page.addView(Ui.spacer(a, 14));
             }
 
-            page.addView(Ui.label(a, "Email (optional)"));
+            page.addView(Ui.label(a, "Email (used as sign-in ID)"));
             email = Ui.input(a, "name@example.com", InputType.TYPE_CLASS_TEXT
                     | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
             page.addView(Ui.spacer(a, 6));
             page.addView(email);
             page.addView(Ui.spacer(a, 14));
 
-            page.addView(Ui.label(a, "Phone (optional)"));
+            page.addView(Ui.label(a, "Phone (used as sign-in ID)"));
             phone = Ui.input(a, "+234…", InputType.TYPE_CLASS_PHONE);
             page.addView(Ui.spacer(a, 6));
             page.addView(phone);
@@ -464,22 +465,26 @@ public final class AuthScreens {
         }
     }
 
-    // ------------------------------------------------------------------- lock
+    // ------------------------------------------------------------------ login
 
-    public static class LockScreen extends Screen {
+    public static class LoginScreen extends Screen {
+        private EditText identifier;
         private EditText pin;
         private TextView status;
         private TextView unlock;
+        private TextView toggle;
+        private boolean pinVisible = false;
+        private boolean busy = false;
         private final Handler ticker = new Handler(Looper.getMainLooper());
         private Runnable tick;
 
-        public LockScreen(MainActivity a) {
+        public LoginScreen(MainActivity a) {
             super(a);
         }
 
         @Override
         public String title() {
-            return "Unlock";
+            return "Sign in";
         }
 
         @Override
@@ -490,64 +495,133 @@ public final class AuthScreens {
         @Override
         public View build() {
             LinearLayout page = Ui.page(a);
-            LinearLayout top = Ui.col(a);
-            top.setGravity(Gravity.CENTER_HORIZONTAL);
-            top.addView(Ui.spacer(a, 42));
-            top.addView(logo(a, 64));
-            top.addView(Ui.spacer(a, 18));
-            TextView title = Ui.bold(a, "Welcome back", 26, Ui.TEXT);
-            title.setGravity(Gravity.CENTER);
-            top.addView(title);
-            top.addView(Ui.spacer(a, 8));
-            top.addView(Ui.chip(a, "WALLET LOCKED", Ui.AMBER, Ui.AMBER_BG));
-            top.addView(Ui.spacer(a, 10));
-            TextView hint = Ui.text(a, "Enter your 6-digit PIN to unlock this wallet",
-                    13.5f, Ui.MUTED);
-            hint.setGravity(Gravity.CENTER);
-            top.addView(hint);
-            page.addView(top);
-            page.addView(Ui.spacer(a, 26));
-
-            pin = Ui.input(a, "• • • • • •", InputType.TYPE_CLASS_NUMBER
-                    | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-            pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
-            pin.setGravity(Gravity.CENTER);
-            pin.setTextSize(24);
-            pin.setLetterSpacing(0.4f);
-            pin.setImeOptions(EditorInfo.IME_ACTION_DONE);
-            pin.setOnEditorActionListener((v, actionId, event) -> {
-                attemptUnlock();
-                return true;
-            });
-            page.addView(pin);
-            page.addView(Ui.spacer(a, 10));
-
-            status = Ui.text(a, "", 13, Ui.RED);
-            status.setGravity(Gravity.CENTER);
-            status.setMinHeight(Ui.dp(a, 22));
-            page.addView(status);
-            page.addView(Ui.spacer(a, 10));
-
-            unlock = Ui.button(a, "Unlock", true, v -> attemptUnlock());
-            page.addView(unlock, full());
+            page.setGravity(Gravity.CENTER_HORIZONTAL);
+            page.addView(Ui.spacer(a, 28));
+            page.addView(logo(a, 60));
+            page.addView(Ui.spacer(a, 14));
+            TextView brand = Ui.bold(a, "IBOT Wallet", 26, Ui.TEXT);
+            brand.setGravity(Gravity.CENTER);
+            page.addView(brand);
+            page.addView(Ui.spacer(a, 4));
+            TextView tag = Ui.text(a, "Trust the transaction, not the screenshot.", 13.5f, Ui.ACCENT);
+            tag.setGravity(Gravity.CENTER);
+            page.addView(tag);
             page.addView(Ui.spacer(a, 20));
 
-            TextView reset = Ui.link(a, "Reset local wallet", v ->
-                    Ui.dialog(a, "Reset local wallet?",
-                            "This permanently erases the encrypted wallet, its Keystore key and "
-                                    + "cached transactions on this device.\n\nPhase 2 has no export or "
-                                    + "recovery, so its simulated IBT will be inaccessible. This cannot "
-                                    + "be undone.",
-                            "Reset", () -> a.deleteLocalWallet(), "Cancel", null));
-            LinearLayout resetWrap = Ui.row(a);
-            resetWrap.setGravity(Gravity.CENTER);
-            resetWrap.addView(reset);
-            page.addView(resetWrap);
+            LinearLayout card = Ui.card(a, null);
+            card.addView(Ui.bold(a, "Sign in", 20, Ui.TEXT));
+            card.addView(Ui.spacer(a, 4));
+            card.addView(Ui.text(a, "Enter the email, phone, name or wallet ID saved on this "
+                    + "device, then your 6-digit PIN.", 12.5f, Ui.MUTED));
+            card.addView(Ui.spacer(a, 16));
+
+            card.addView(Ui.label(a, "Email, phone, name or wallet ID"));
+            identifier = Ui.input(a, "name@example.com or ibt1…",
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+            identifier.setSingleLine(true);
+            identifier.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+            identifier.setText(a.app.prefs.getString(App.KEY_LOGIN_ID, ""));
+            card.addView(Ui.spacer(a, 6));
+            card.addView(identifier);
+            card.addView(Ui.spacer(a, 14));
+
+            card.addView(Ui.label(a, "6-digit PIN"));
+            card.addView(Ui.spacer(a, 6));
+            LinearLayout pinRow = Ui.row(a);
+            pinRow.setBackground(Ui.round(Ui.PANEL2, Ui.dp(a, 12), Ui.LINE));
+            pinRow.setPadding(Ui.dp(a, 6), Ui.dp(a, 2), Ui.dp(a, 4), Ui.dp(a, 2));
+            pin = Ui.input(a, "• • • • • •", InputType.TYPE_CLASS_NUMBER);
+            pin.setBackground(null);
+            pin.setPadding(Ui.dp(a, 8), Ui.dp(a, 10), Ui.dp(a, 8), Ui.dp(a, 10));
+            pin.setLayoutParams(new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
+            pin.setTextSize(19);
+            pin.setLetterSpacing(0.3f);
+            pin.setTransformationMethod(PasswordTransformationMethod.getInstance());
+            pin.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            pin.setOnEditorActionListener((v, actionId, event) -> {
+                attemptLogin();
+                return true;
+            });
+            pinRow.addView(pin);
+            toggle = Ui.text(a, "SHOW", 12, Ui.ACCENT);
+            toggle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            toggle.setPadding(Ui.dp(a, 10), Ui.dp(a, 12), Ui.dp(a, 10), Ui.dp(a, 12));
+            toggle.setClickable(true);
+            toggle.setOnClickListener(v -> togglePinVisibility());
+            pinRow.addView(toggle);
+            card.addView(pinRow);
+            card.addView(Ui.spacer(a, 8));
+
+            status = Ui.text(a, "", 13, Ui.RED);
+            status.setMinHeight(Ui.dp(a, 20));
+            card.addView(status);
+            card.addView(Ui.spacer(a, 6));
+
+            unlock = Ui.button(a, "Sign in", true, v -> attemptLogin());
+            card.addView(unlock, full());
+            card.addView(Ui.spacer(a, 4));
+
+            LinearLayout forgotWrap = Ui.row(a);
+            forgotWrap.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            TextView forgot = Ui.link(a, "Forgot PIN?", v -> showForgotPin());
+            forgotWrap.addView(forgot);
+            card.addView(forgotWrap);
+            page.addView(card);
+            page.addView(Ui.spacer(a, 14));
+
+            LinearLayout newWrap = Ui.row(a);
+            newWrap.setGravity(Gravity.CENTER);
+            newWrap.addView(Ui.text(a, "New to IBOT? ", 13, Ui.MUTED));
+            newWrap.addView(Ui.link(a, "Create a wallet", v -> confirmNewWallet()));
+            page.addView(newWrap);
+            page.addView(Ui.spacer(a, 14));
+
+            TextView security = Ui.text(a, "Encrypted with Android Keystore\nYour PIN is "
+                    + "verified on this device and never sent to the ledger.", 11.5f, Ui.MUTED);
+            security.setGravity(Gravity.CENTER);
+            security.setLineSpacing(Ui.dp(a, 3), 1f);
+            page.addView(security);
             page.addView(Ui.spacer(a, 12));
             TextView foot = Ui.text(a, versionFooter(), 11.5f, Ui.MUTED);
             foot.setGravity(Gravity.CENTER);
             page.addView(foot);
             return Ui.scroll(a, page);
+        }
+
+        private void togglePinVisibility() {
+            pinVisible = !pinVisible;
+            pin.setTransformationMethod(pinVisible ? null
+                    : PasswordTransformationMethod.getInstance());
+            toggle.setText(pinVisible ? "HIDE" : "SHOW");
+            if (pin.getText() != null) {
+                pin.setSelection(pin.getText().length());
+            }
+        }
+
+        private void showForgotPin() {
+            Ui.dialog(a, "Forgot PIN?",
+                    "There is no PIN recovery in Phase 2. Resetting the local wallet permanently "
+                            + "erases the encrypted wallet, its Keystore key and cached transactions "
+                            + "on this device, and its simulated IBT becomes inaccessible. This cannot "
+                            + "be undone.",
+                    "Reset wallet", () -> {
+                        ticker.removeCallbacksAndMessages(null);
+                        a.deleteLocalWallet();
+                    }, "Cancel", null);
+        }
+
+        private void confirmNewWallet() {
+            Ui.dialog(a, "Replace this local wallet?",
+                    "Creating a new wallet erases the existing wallet on this device, including its "
+                            + "encrypted seed, PIN and cached history. Phase 2 has no backup or recovery, "
+                            + "so the current simulated IBT would be inaccessible.",
+                    "Erase & continue", () -> {
+                        ticker.removeCallbacksAndMessages(null);
+                        a.deleteLocalWallet();
+                        a.push(new AccountTypeScreen(a));
+                    }, "Cancel", null);
         }
 
         @Override
@@ -571,10 +645,11 @@ public final class AuthScreens {
                         if (unlock != null) {
                             unlock.setAlpha(0.5f);
                             unlock.setEnabled(false);
+                            unlock.setText("Sign in");
                         }
                         ticker.postDelayed(this, 500);
                     } else {
-                        if (unlock != null) {
+                        if (unlock != null && !busy) {
                             unlock.setAlpha(1f);
                             unlock.setEnabled(true);
                         }
@@ -587,33 +662,59 @@ public final class AuthScreens {
             ticker.post(tick);
         }
 
-        private void attemptUnlock() {
-            if (pin == null) {
+        private void attemptLogin() {
+            if (pin == null || identifier == null || busy) {
                 return;
             }
-            long until = Vault.lockUntil(a.app.prefs);
-            if (until > System.currentTimeMillis()) {
+            if (Vault.lockUntil(a.app.prefs) > System.currentTimeMillis()) {
+                startTicker();
+                return;
+            }
+            String idText = identifier.getText().toString().trim();
+            if (idText.isEmpty()) {
+                status.setText("Enter your email, phone, name or wallet ID");
+                identifier.requestFocus();
                 return;
             }
             String entered = pin.getText().toString();
             if (!Vault.isPinFormatValid(entered)) {
                 status.setText("Enter all 6 digits");
+                pin.requestFocus();
                 return;
             }
+            try {
+                android.view.inputmethod.InputMethodManager imm =
+                        (android.view.inputmethod.InputMethodManager) a.getSystemService(
+                                android.content.Context.INPUT_METHOD_SERVICE);
+                if (imm != null) {
+                    imm.hideSoftInputFromWindow(pin.getWindowToken(), 0);
+                }
+            } catch (Exception ignored) {
+            }
             status.setText("");
+            busy = true;
             unlock.setEnabled(false);
             unlock.setAlpha(0.6f);
+            unlock.setText("Signing in…");
             a.app.io.execute(() -> {
                 boolean pinOk = Vault.verifyPin(a.app.prefs, entered);
                 WalletSession s = null;
                 String err = null;
+                boolean idOk = false;
                 if (pinOk) {
                     try {
                         String blob = a.app.prefs.getString(Vault.PREF_VAULT_BLOB, null);
                         if (blob == null) {
                             err = "No wallet is stored on this device.";
                         } else {
-                            s = WalletSession.fromJson(Vault.decrypt(blob));
+                            WalletSession candidate = WalletSession.fromJson(Vault.decrypt(blob));
+                            idOk = candidate.identifierMatches(idText);
+                            if (idOk) {
+                                s = candidate;
+                            } else {
+                                err = "That email, phone, name or wallet ID does not match the "
+                                        + "wallet saved on this device.";
+                            }
                         }
                     } catch (Exception e) {
                         err = "The stored wallet could not be decrypted on this device. "
@@ -623,29 +724,45 @@ public final class AuthScreens {
                 final boolean ok = pinOk;
                 final WalletSession fs = s;
                 final String ferr = err;
+                final boolean fIdOk = idOk;
+                final String typedId = idText;
                 final int remaining = Vault.remainingAttempts(a.app.prefs);
                 final long lockUntil = Vault.lockUntil(a.app.prefs);
                 a.app.main.post(() -> {
+                    busy = false;
+                    if (unlock != null) {
+                        unlock.setText("Sign in");
+                        unlock.setAlpha(lockUntil > System.currentTimeMillis() ? 0.5f : 1f);
+                        unlock.setEnabled(lockUntil <= System.currentTimeMillis());
+                    }
                     if (a.session != null || pin == null) {
                         return;
                     }
-                    unlock.setEnabled(true);
-                    unlock.setAlpha(1f);
                     if (fs != null) {
                         ticker.removeCallbacksAndMessages(null);
                         pin.setText("");
+                        try {
+                            if (a.app.prefs.getString(App.KEY_LOGIN_ID, "").isEmpty()) {
+                                a.app.prefs.edit()
+                                        .putString(App.KEY_LOGIN_ID, typedId)
+                                        .apply();
+                            }
+                        } catch (Exception ignored) {
+                        }
                         a.enterWallet(fs);
                         return;
                     }
                     pin.setText("");
-                    if (ferr != null) {
+                    if (ok && !fIdOk) {
+                        status.setText("Identifier does not match this wallet");
+                    } else if (ferr != null) {
                         status.setText(ferr);
                         Ui.dialog(a, "Wallet cannot be opened", ferr
                                 + "\n\nYou can reset the local wallet and start over. Phase 2 has "
                                 + "no recovery.", "Reset local wallet",
                                 () -> a.deleteLocalWallet(), "Cancel", null);
                     } else if (ok) {
-                        status.setText(ferr == null ? "Unlock failed" : ferr);
+                        status.setText("Sign in failed");
                     } else if (lockUntil > System.currentTimeMillis()) {
                         startTicker();
                     } else {

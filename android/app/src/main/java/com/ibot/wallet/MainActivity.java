@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
         app = (App) getApplication();
         buildShell();
         if (app.prefs.getString(Vault.PREF_VAULT_BLOB, null) != null) {
-            openRoot(new AuthScreens.LockScreen(this));
+            openRoot(new AuthScreens.LoginScreen(this));
         } else {
             openRoot(new AuthScreens.WelcomeScreen(this));
         }
@@ -330,7 +330,7 @@ public class MainActivity extends Activity {
         lastSyncError = null;
         activeTab = TAB_HOME;
         app.main.removeCallbacks(autoLockTask);
-        openRoot(new AuthScreens.LockScreen(this));
+        openRoot(new AuthScreens.LoginScreen(this));
     }
 
     private static String registrationLabel(String profileJson) {
@@ -357,8 +357,10 @@ public class MainActivity extends Activity {
                         IbotProtocol.nowIso());
                 String blob = Vault.encrypt(s.toJson());
                 Vault.setPin(app.prefs, pin);
+                String loginId = s.suggestedLoginId();
                 app.prefs.edit()
                         .putString(Vault.PREF_VAULT_BLOB, blob)
+                        .putString(App.KEY_LOGIN_ID, loginId)
                         .remove(App.KEY_PROFILE_DRAFT)
                         .putBoolean(App.KEY_REG_PENDING, true)
                         .remove(App.KEY_REG_ERROR)

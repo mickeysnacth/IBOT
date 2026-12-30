@@ -34,7 +34,7 @@ website with secure email/password accounts.
 | Architecture, threat model, database and protocol documentation | Done |
 | `.IBT` encrypted payment envelope format specification | Spec written; implementation is Phase 4 |
 | **Phase 2 Android wallet** (native Java, programmatic Views, Keystore-encrypted seed, PIN gate, local cache, notifications) | **Done; debug APK built** |
-| Wallet onboarding, lock screen, Home balance, Send with local Ed25519 signing + receipt, Receive with address share, Activity with pagination | Done (simulated IBT) |
+| Wallet onboarding, login screen (identifier + 6-digit PIN), Home balance, Send with local Ed25519 signing + receipt, Receive with address share, Activity with pagination | Done (simulated IBT) |
 | Sandbox faucet issuance in the wallet, clearly labelled and disabled in production ledger mode | Done |
 | Verification screen, directory wallet lookup, support drafts (honest Phase 2 placeholders) | Done; full workflow is Phase 7 |
 | Android parity harness: Java core ↔ Python reference ↔ ledger settlement | Done, passes |
