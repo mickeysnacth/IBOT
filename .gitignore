@@ -13,3 +13,6 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+
+# Wrangler local state
+cloudflare/.wrangler/

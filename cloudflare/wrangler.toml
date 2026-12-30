@@ -1,0 +1,15 @@
+name = "ibot-web"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ibot-accounts"
+database_id = "cd5fcadd-62fc-4eed-a15e-6bc28167550d"

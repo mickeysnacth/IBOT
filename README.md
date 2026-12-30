@@ -9,7 +9,8 @@ cryptographic ledger (IBOT Coin, `IBT`), self-custodial wallet identities, encry
 one-time payment envelopes (`.IBT`), a verified directory and conventional payment
 integrations. This repository is built in phases; **Phases 1–2 are implemented
 here**: the architecture, threat model, schema, monetary protocol and reference
-ledger, plus a native Android wallet using simulated IBT.
+ledger, a native Android wallet using simulated IBT, and a Cloudflare-hosted
+website with secure email/password accounts.
 
 > **Simulation notice.** IBT in this repository is simulated development money with
 > no monetary value and no exchange-rate guarantee. Nothing here connects to real
@@ -37,6 +38,8 @@ ledger, plus a native Android wallet using simulated IBT.
 | Sandbox faucet issuance in the wallet, clearly labelled and disabled in production ledger mode | Done |
 | Verification screen, directory wallet lookup, support drafts (honest Phase 2 placeholders) | Done; full workflow is Phase 7 |
 | Android parity harness: Java core ↔ Python reference ↔ ledger settlement | Done, passes |
+| **Cloudflare website + accounts** (Workers + D1): landing page, signup/login, dashboard, change password | **Live at [ibot-web.endurancem63.workers.dev](https://ibot-web.endurancem63.workers.dev)** |
+| Website password storage as salted PBKDF2-SHA256 hashes, HttpOnly sessions, login throttling | Done, tested |
 | Verified identity directory, admin portal, `.IBT` UI, offline transport, payment providers | Not yet built (Phases 3–10) |
 
 The ledger uses SQLite in WAL mode for local development and tests. A logically
@@ -76,6 +79,22 @@ python -m ibot.cli network --db data/ibot.db
 
 The demo prints wallet addresses, never private keys. Private keys generated in
 the demo live only in process memory and are discarded when it exits.
+
+### Website and accounts (Cloudflare)
+
+The public IBOT website and its account system run on Cloudflare Workers with
+Cloudflare D1:
+
+**<https://ibot-web.endurancem63.workers.dev>**
+
+It supports email/password signup, sign-in, an account dashboard, password
+changes and logout. Passwords are stored only as salted PBKDF2-SHA256 hashes
+(100,000 iterations) in D1; sessions use `HttpOnly`, `Secure`, `SameSite=Lax`
+cookies whose tokens are hashed in the database. Website accounts are separate
+from the self-custodial Android wallet for now and are not linked to IBT
+balances. See [`docs/cloudflare-website.md`](docs/cloudflare-website.md) for the
+API, schema, security notes and deploy commands (`npx wrangler deploy` from
+`cloudflare/`).
 
 ### Android wallet (Phase 2)
 
@@ -135,7 +154,13 @@ IBOT/
 │   ├── database-schema.md     Tables, invariants, concurrency, immutability, future tables
 │   ├── monetary-protocol.md   Units, supply, identities, transactions, ledger rules, verification
 │   ├── envelope-format.md     .IBT encrypted payment envelope specification (v1)
-│   └── phase2-android-wallet.md  Phase 2 wallet design, key hierarchy, limits, QA checklist
+│   ├── phase2-android-wallet.md  Phase 2 wallet design, key hierarchy, limits, QA checklist
+│   └── cloudflare-website.md  Cloudflare website, accounts, password hashing, deploy notes
+├── cloudflare/
+│   ├── wrangler.toml          Worker, assets and D1 binding configuration
+│   ├── schema.sql             D1 tables for users, sessions and login throttling
+│   ├── src/worker.js          API routes, PBKDF2 hashing, sessions, security headers
+│   └── public/                SPA shell, stylesheet and app logic
 ├── android/
 │   ├── app/src/main/java/com/ibot/wallet/
 │   │   ├── core/              Pure-Java Ed25519/protocol core (+ JVM parity SelfTest)
@@ -288,7 +313,7 @@ These are deliberate, documented boundaries — not hidden gaps:
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Architecture, threat model, DB schema, monetary protocol & reference ledger | **Implemented in this repo** |
-| 2 | Android wallet using simulated IBT (native Java + programmatic Views instead of Kotlin/Compose; Keystore AES-GCM vault, PBKDF2 PIN gate, local signing) | **Implemented in this repo** (debug APK) |
+| 2 | Android wallet using simulated IBT (native Java + programmatic Views; Keystore AES-GCM vault, PBKDF2 PIN gate, local signing) + Cloudflare website with secure email/password accounts | **Implemented in this repo** (debug APK + live website) |
 | 3 | Cryptographic identities and signatures integrated with Android Keystore (PIN/biometric-bound keys, per-transaction auth) | Next |
 | 4 | Encrypted `.IBT` payment envelope generate/read UI + codec | Spec ready |
 | 5 | Receipt redemption, reservation/claim settlement, duplicate-spend controls | Planned |
@@ -308,6 +333,7 @@ These are deliberate, documented boundaries — not hidden gaps:
 - [Monetary protocol](docs/monetary-protocol.md)
 - [.IBT payment envelope format](docs/envelope-format.md)
 - [Phase 2 Android wallet](docs/phase2-android-wallet.md)
+- [Cloudflare website and accounts](docs/cloudflare-website.md)
 - [PostgreSQL DDL](sql/schema.postgres.sql)
 
 All IBT in this project is simulated and carries no monetary value.
