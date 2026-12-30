@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+/backend/data/
+*.db
+*.db-wal
+*.db-shm
+.venv/
+venv/
+
+# Android build outputs and local tooling
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/out/
+*.apk

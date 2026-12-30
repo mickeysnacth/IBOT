@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IBOT Ledger Explorer</title>
+<style>
+  :root {
+    --bg: #06100e;
+    --bg-soft: #0a1714;
+    --panel: #0d1c18;
+    --panel-2: #10231e;
+    --line: #1c332c;
+    --text: #e8f3ef;
+    --muted: #8aa39b;
+    --faint: #5d7870;
+    --accent: #34d399;
+    --accent-soft: rgba(52, 211, 153, 0.12);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.12);
+    --red: #f87171;
+    --red-soft: rgba(248, 113, 113, 0.12);
+    --radius: 14px;
+    --mono: ui-monospace, "SFMono-Regular", "Roboto Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1100px 500px at 85% -10%, rgba(52, 211, 153, 0.10), transparent 60%),
+      radial-gradient(900px 460px at -10% 0%, rgba(45, 212, 191, 0.07), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 26px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .mark {
+    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+    background: linear-gradient(145deg, #123c31, #0b211c);
+    border: 1px solid #235244; color: var(--accent);
+    font-family: var(--mono); font-weight: 700; font-size: 18px; letter-spacing: -1px;
+  }
+  .brand h1 { margin: 0; font-size: 21px; letter-spacing: 0.4px; font-weight: 650; }
+  .brand .sub { font-size: 12px; color: var(--muted); letter-spacing: 0.2px; }
+  .pill {
+    font-size: 11px; font-weight: 650; letter-spacing: 0.7px; text-transform: uppercase;
+    padding: 6px 11px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap;
+  }
+  .pill.amber { color: var(--amber); background: var(--amber-soft); border-color: rgba(251, 191, 36, 0.28); }
+  .pill.green { color: var(--accent); background: var(--accent-soft); border-color: rgba(52, 211, 153, 0.28); }
+  .pill.red { color: var(--red); background: var(--red-soft); border-color: rgba(248, 113, 113, 0.28); }
+  .pill.gray { color: var(--muted); background: rgba(138, 163, 155, 0.10); border-color: var(--line); }
+
+  .banner {
+    display: none; align-items: center; gap: 10px; margin-bottom: 20px;
+    padding: 11px 15px; border-radius: 12px; font-size: 13px;
+    color: var(--amber); background: var(--amber-soft); border: 1px solid rgba(251, 191, 36, 0.28);
+  }
+  .banner.show { display: flex; }
+
+  .hero { margin-bottom: 22px; }
+  .hero h2 { margin: 0 0 6px; font-size: clamp(22px, 3.2vw, 30px); font-weight: 650; letter-spacing: -0.3px; }
+  .hero p { margin: 0; color: var(--muted); max-width: 760px; }
+  .hero .tagline { color: var(--accent); font-family: var(--mono); font-size: 12px; letter-spacing: 0.4px; margin-bottom: 10px; text-transform: uppercase; }
+
+  .stats { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .card {
+    background: linear-gradient(180deg, rgba(255,255,255,0.015), transparent), var(--panel);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 17px;
+  }
+  .card .label { font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .card .value { font-size: 25px; font-weight: 650; margin-top: 7px; letter-spacing: -0.3px; }
+  .card .value small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .card .hint { font-size: 12px; color: var(--faint); margin-top: 4px; }
+  .bar { height: 6px; border-radius: 99px; background: #142723; overflow: hidden; margin-top: 12px; }
+  .bar > span { display: block; height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #10b981, #6ee7b7); transition: width 0.4s ease; }
+
+  .integrity { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  .integrity .info { min-width: 0; flex: 1 1 420px; }
+  .integrity .title { font-weight: 650; font-size: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .integrity .meta { font-size: 12px; color: var(--muted); margin-top: 6px; word-break: break-all; }
+  .integrity .issues { margin: 8px 0 0; padding-left: 18px; color: var(--red); font-size: 12px; }
+
+  button {
+    font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid #2a5245;
+    background: linear-gradient(180deg, #14382f, #0f2a23); color: #c9f5e4;
+    padding: 9px 16px; font-weight: 600; font-size: 13px;
+    transition: filter 0.15s ease, transform 0.05s ease;
+  }
+  button:hover { filter: brightness(1.15); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.55; cursor: progress; }
+  button.primary { background: linear-gradient(180deg, #1c8f6c, #127256); border-color: #2bb98d; color: #f0fdf8; }
+
+  .grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; align-items: start; }
+  .panel { overflow: hidden; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 17px 12px; }
+  .panel-head h3 { margin: 0; font-size: 14px; letter-spacing: 0.2px; font-weight: 650; }
+  .panel-head .aside { font-size: 11px; color: var(--faint); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 600; padding: 9px 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: rgba(255,255,255,0.012); white-space: nowrap; }
+  td { padding: 11px 14px; border-bottom: 1px solid rgba(28, 51, 44, 0.65); vertical-align: middle; white-space: nowrap; }
+  tr.tx-row { cursor: pointer; }
+  tr.tx-row:hover td { background: rgba(52, 211, 153, 0.045); }
+  tr.detail-row td { background: #081310; white-space: normal; padding: 0; }
+  tr.detail-row pre { margin: 0; padding: 13px 16px; font-family: var(--mono); font-size: 11.5px; line-height: 1.55; color: #a7d9c8; overflow-x: auto; }
+  .empty { padding: 26px 16px; text-align: center; color: var(--faint); font-size: 13px; }
+  .dir { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 6px; }
+  .dir.out { color: #fca5a5; background: rgba(248, 113, 113, 0.10); }
+  .dir.in { color: #6ee7b7; background: rgba(52, 211, 153, 0.10); }
+
+  form.lookup { display: flex; gap: 8px; padding: 0 17px 14px; }
+  input[type="text"] {
+    flex: 1; min-width: 0; font: inherit; font-family: var(--mono); font-size: 12.5px;
+    color: var(--text); background: #081411; border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 12px; outline: none;
+  }
+  input[type="text"]:focus { border-color: #2a7a63; box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.10); }
+  input::placeholder { color: var(--faint); }
+  .wallet-result { padding: 0 17px 17px; }
+  .wallet-card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 14px; }
+  .wallet-card + .wallet-card { margin-top: 10px; }
+  .wallet-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .wallet-name { font-weight: 650; font-size: 14px; }
+  .wallet-id { font-family: var(--mono); font-size: 11px; color: var(--muted); word-break: break-all; margin-top: 2px; }
+  .wallet-balance { font-size: 21px; font-weight: 650; margin-top: 10px; }
+  .wallet-balance small { color: var(--muted); font-size: 12px; font-weight: 500; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-top: 10px; font-size: 12px; }
+  .kv dt { color: var(--faint); }
+  .kv dd { margin: 0; font-family: var(--mono); word-break: break-all; }
+  .mini-list { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .mini-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 5px 0; }
+  .mini-row .amt { font-family: var(--mono); }
+  .pos { color: var(--accent); }
+  .neg { color: #fca5a5; }
+  .error-box { padding: 12px 14px; border-radius: 10px; background: var(--red-soft); border: 1px solid rgba(248,113,113,0.25); color: #fca5a5; font-size: 12.5px; }
+
+  footer { margin-top: 26px; display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--faint); }
+  footer a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--faint); }
+
+  @media (max-width: 920px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    .grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 20px 14px 48px; }
+    .stats { grid-template-columns: 1fr; }
+    .card .value { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark">IB</div>
+      <div>
+        <h1>IBOT Ledger</h1>
+        <div class="sub">Phase 1 · Monetary protocol &amp; hash-chained ledger</div>
+      </div>
+    </div>
+    <span id="mode-pill" class="pill gray">connecting…</span>
+  </header>
+
+  <div id="sandbox-banner" class="banner">
+    <strong>Sandbox</strong>
+    <span>All IBT displayed here is simulated development money. It has no monetary value and no exchange guarantee.</span>
+  </div>
+
+  <section class="hero">
+    <div class="tagline">Trust the transaction, not the screenshot.</div>
+    <h2>Independent IBT settlement, verified by cryptography and double-entry accounting.</h2>
+    <p>Every wallet is an Ed25519 identity. Every transfer is signed by its sender, executes against a per-wallet nonce, and is appended to an immutable, hash-chained double-entry ledger. Supply is capped at 21,000,000 IBT and enforced in code and database constraints.</p>
+  </section>
+
+  <section class="stats">
+    <div class="card">
+      <div class="label">Issued supply</div>
+      <div class="value"><span id="issued-ibt">–</span> <small>IBT</small></div>
+      <div class="bar"><span id="supply-bar"></span></div>
+      <div class="hint">Fixed cap <span class="mono" id="max-supply-ibt">–</span> IBT · 8 decimals</div>
+    </div>
+    <div class="card">
+      <div class="label">Ledger transactions</div>
+      <div class="value" id="tx-count">–</div>
+      <div class="hint">Append-only, hash-chained</div>
+    </div>
+    <div class="card">
+      <div class="label">Wallet identities</div>
+      <div class="value" id="wallet-count">–</div>
+      <div class="hint">Ed25519 proof of possession</div>
+    </div>
+    <div class="card">
+      <div class="label">Atomic unit</div>
+      <div class="value">10<sup>-8</sup> <small>IBT</small></div>
+      <div class="hint">Integer-only accounting</div>
+    </div>
+  </section>
+
+  <section class="card integrity">
+    <div class="info">
+      <div class="title">
+        <span>Ledger integrity</span>
+        <span id="integrity-pill" class="pill gray">not checked</span>
+      </div>
+      <div class="meta" id="integrity-meta">Click “Verify ledger” to recompute every hash, signature, balance and nonce from stored rows.</div>
+      <ul class="issues" id="integrity-issues" hidden></ul>
+    </div>
+    <button id="verify-btn" type="button" class="primary">Verify ledger</button>
+  </section>
+
+  <section class="grid">
+    <div class="card panel">
+      <div class="panel-head">
+        <h3>Recent transactions</h3>
+        <span class="aside">click a row for details · newest first</span>
+      </div>
+      <div class="table-wrap">
+        <table aria-label="Recent ledger transactions">
+          <thead>
+            <tr><th>Seq</th><th>Type</th><th>From → To</th><th>Amount (IBT)</th><th>Committed</th></tr>
+          </thead>
+          <tbody id="tx-body"></tbody>
+        </table>
+        <div id="tx-empty" class="empty">No transactions yet. Run the demo or sandbox issuance to populate the ledger.</div>
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="panel-head">
+        <h3>Wallet lookup</h3>
+        <span class="aside">read-only</span>
+      </div>
+      <form class="lookup" id="lookup-form" autocomplete="off">
+        <input id="lookup-input" type="text" spellcheck="false" placeholder="ibt1…" aria-label="IBOT wallet address">
+        <button type="submit">Look up</button>
+      </form>
+      <div class="wallet-result" id="wallet-result">
+        <div class="muted" style="font-size:12.5px">Enter a wallet address to view its balance, nonce and ledger history. Private keys are never stored or requested here.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>IBOT Phase 1 reference ledger · simulated IBT only</span>
+    <span><a href="/docs" target="_blank" rel="noopener">OpenAPI docs</a> · <a href="/v1/network" target="_blank" rel="noopener">/v1/network</a> · <a href="/v1/ledger/verify" target="_blank" rel="noopener">/v1/ledger/verify</a></span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  async function api(path) {
+    const res = await fetch(path, { headers: { "Accept": "application/json" } });
+    let data = {};
+    try { data = await res.json(); } catch (_) { /* ignore */ }
+    if (!res.ok) {
+      const err = new Error((data && data.error && data.error.message) || ("request failed (" + res.status + ")"));
+      err.code = data && data.error && data.error.code;
+      throw err;
+    }
+    return data;
+  }
+
+  function fmtInt(n) {
+    return Number(n).toLocaleString("en-US");
+  }
+
+  function shortAddr(s, head, tail) {
+    if (!s) return "–";
+    head = head || 10; tail = tail || 8;
+    if (s.length <= head + tail + 1) return s;
+    return s.slice(0, head) + "…" + s.slice(-tail);
+  }
+
+  function shortTime(iso) {
+    if (!iso) return "–";
+    return iso.replace("T", " ").replace(/\.\d+Z$/, "Z").replace(/Z$/, "");
+  }
+
+  function el(tag, opts, children) {
+    const node = document.createElement(tag);
+    if (opts) {
+      for (const [k, v] of Object.entries(opts)) {
+        if (k === "class") node.className = v;
+        else if (k === "text") node.textContent = v;
+        else if (k === "title") node.title = v;
+        else if (k === "dataset") Object.assign(node.dataset, v);
+        else if (k === "type") node.type = v;
+        else node.setAttribute(k, v);
+      }
+    }
+    if (children) {
+      for (const child of children) {
+        if (child == null) continue;
+        node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+      }
+    }
+    return node;
+  }
+
+  let network = null;
+
+  async function loadNetwork() {
+    try {
+      network = await api("/v1/network");
+    } catch (err) {
+      $("mode-pill").textContent = "api unreachable";
+      $("mode-pill").className = "pill red";
+      return;
+    }
+    $("issued-ibt").textContent = network.issued_ibt;
+    $("max-supply-ibt").textContent = network.max_supply_ibt;
+    $("tx-count").textContent = fmtInt(network.transactions);
+    $("wallet-count").textContent = fmtInt(network.wallets);
+
+    const pct = network.max_supply_units > 0
+      ? Math.min(100, (network.issued_units / network.max_supply_units) * 100)
+      : 0;
+    $("supply-bar").style.width = pct.toFixed(pct > 0 && pct < 0.01 ? 4 : 2) + "%";
+
+    const pill = $("mode-pill");
+    const banner = $("sandbox-banner");
+    if (network.mode === "sandbox") {
+      pill.textContent = "sandbox · simulated IBT";
+      pill.className = "pill amber";
+      banner.classList.add("show");
+    } else {
+      pill.textContent = "production mode";
+      pill.className = "pill green";
+      banner.classList.remove("show");
+    }
+  }
+
+  async function toggleDetail(row, txId) {
+    const next = row.nextElementSibling;
+    if (next && next.classList.contains("detail-row")) {
+      next.remove();
+      return;
+    }
+    const detailRow = el("tr", { class: "detail-row" });
+    const cell = el("td", { colspan: "5" });
+    const pre = el("pre", { text: "loading…" });
+    cell.appendChild(pre);
+    detailRow.appendChild(cell);
+    row.after(detailRow);
+    try {
+      const tx = await api("/v1/transactions/" + encodeURIComponent(txId));
+      pre.textContent = JSON.stringify(tx, null, 2);
+    } catch (err) {
+      pre.textContent = "Failed to load transaction: " + err.message;
+    }
+  }
+
+  function renderTransactionRow(tx) {
+    const amountCell = el("td", { class: "mono" }, [tx.amount_ibt]);
+    const typeCell = el("td", null, [
+      el("span", { class: "pill " + (tx.type === "issue" ? "amber" : "green"), text: tx.type === "issue" ? "ISSUE" : "TRANSFER" })
+    ]);
+    const route = el("td", { class: "mono", title: tx.from + " → " + tx.to }, [
+      shortAddr(tx.from, 9, 6) + " → " + shortAddr(tx.to, 9, 6)
+    ]);
+    const row = el("tr", { class: "tx-row" }, [
+      el("td", { class: "mono muted", text: String(tx.seq) }),
+      typeCell,
+      route,
+      amountCell,
+      el("td", { class: "muted", text: shortTime(tx.committed_at) }),
+    ]);
+    row.addEventListener("click", () => toggleDetail(row, tx.id));
+    return row;
+  }
+
+  async function loadTransactions() {
+    let data;
+    try {
+      data = await api("/v1/transactions?limit=12");
+    } catch (err) {
+      return;
+    }
+    const body = $("tx-body");
+    body.textContent = "";
+    const txs = data.transactions || [];
+    $("tx-empty").style.display = txs.length ? "none" : "block";
+    for (const tx of txs) body.appendChild(renderTransactionRow(tx));
+  }
+
+  async function verifyLedger() {
+    const btn = $("verify-btn");
+    const pill = $("integrity-pill");
+    const meta = $("integrity-meta");
+    const issuesEl = $("integrity-issues");
+    btn.disabled = true;
+    btn.textContent = "Verifying…";
+    pill.className = "pill gray";
+    pill.textContent = "checking";
+    issuesEl.hidden = true;
+    issuesEl.textContent = "";
+    try {
+      const report = await api("/v1/ledger/verify");
+      if (report.valid) {
+        pill.className = "pill green";
+        pill.textContent = "verified";
+        meta.textContent =
+          "Recomputed " + report.checked.transactions + " transactions, " +
+          report.checked.accounts + " accounts and " + report.checked.audit_events +
+          " audit events. Supply " + report.supply_ibt + " IBT. Tip hash " + report.ledger_tip_hash + ".";
+      } else {
+        pill.className = "pill red";
+        pill.textContent = "integrity failure";
+        meta.textContent = "The stored ledger failed verification (" + report.issues.length + " issue(s)). Treat balances as untrusted.";
+        issuesEl.hidden = false;
+        for (const issue of report.issues.slice(0, 25)) {
+          issuesEl.appendChild(el("li", { text: issue }));
+        }
+      }
+    } catch (err) {
+      pill.className = "pill red";
+      pill.textContent = "verification error";
+      meta.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Verify ledger";
+    }
+  }
+
+  function renderWalletResult(wallet, txs) {
+    const container = $("wallet-result");
+    container.textContent = "";
+    const card = el("div", { class: "wallet-card" });
+
+    const top = el("div", { class: "wallet-top" }, [
+      el("div", null, [
+        el("div", { class: "wallet-name", text: wallet.label || "Unnamed wallet" }),
+        el("div", { class: "wallet-id", text: wallet.id }),
+      ]),
+      el("span", { class: "pill " + (wallet.status === "active" ? "green" : "red"), text: wallet.status }),
+    ]);
+    card.appendChild(top);
+
+    card.appendChild(el("div", { class: "wallet-balance" }, [
+      wallet.balance_ibt,
+      el("small", { text: " IBT" }),
+    ]));
+    card.appendChild(el("div", { class: "hint faint", text: wallet.balance_units + " atomic units" }));
+
+    const kv = el("dl", { class: "kv" }, [
+      el("dt", { text: "Nonce" }), el("dd", { text: String(wallet.next_nonce) }),
+      el("dt", { text: "Public key" }), el("dd", { text: wallet.public_key }),
+      el("dt", { text: "Created" }), el("dd", { text: shortTime(wallet.created_at) }),
+    ]);
+    card.appendChild(kv);
+    container.appendChild(card);
+
+    const list = el("div", { class: "wallet-card" });
+    list.appendChild(el("div", { class: "label", style: "font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px", text: "Recent activity" }));
+    if (!txs.length) {
+      list.appendChild(el("div", { class: "muted", style: "font-size:12.5px;padding-top:6px", text: "No transactions for this wallet yet." }));
+    } else {
+      const mini = el("div", { class: "mini-list" });
+      for (const tx of txs) {
+        const outgoing = tx.from === wallet.id;
+        const sign = outgoing ? "−" : "+";
+        const row = el("div", { class: "mini-row" }, [
+          el("span", { class: "muted", text: "seq " + tx.seq + " · " + shortTime(tx.committed_at) }),
+          el("span", { class: "amt " + (outgoing ? "neg" : "pos"), text: sign + tx.amount_ibt + " IBT" }),
+        ]);
+        mini.appendChild(row);
+      }
+      list.appendChild(mini);
+    }
+    container.appendChild(list);
+  }
+
+  async function lookupWallet(address) {
+    const container = $("wallet-result");
+    container.textContent = "";
+    container.appendChild(el("div", { class: "muted", style: "font-size:12.5px;padding:8px 0", text: "Looking up wallet…" }));
+    try {
+      const [wallet, history] = await Promise.all([
+        api("/v1/wallets/" + encodeURIComponent(address)),
+        api("/v1/wallets/" + encodeURIComponent(address) + "/transactions?limit=8"),
+      ]);
+      renderWalletResult(wallet, history.transactions || []);
+    } catch (err) {
+      container.textContent = "";
+      container.appendChild(el("div", { class: "error-box", text: (err.code ? err.code + ": " : "") + err.message }));
+    }
+  }
+
+  $("lookup-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const address = $("lookup-input").value.trim();
+    if (!address) return;
+    lookupWallet(address);
+  });
+
+  $("verify-btn").addEventListener("click", verifyLedger);
+
+  async function refresh() {
+    await loadNetwork();
+    await loadTransactions();
+  }
+
+  refresh();
+  setInterval(refresh, 10000);
+})();
+</script>
+</body>
+</html>
