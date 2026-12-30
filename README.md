@@ -102,6 +102,26 @@ See [`docs/phase2-android-wallet.md`](docs/phase2-android-wallet.md) for the ful
 design, honest limitations and manual QA checklist. Cleartext HTTP is enabled
 for local development only; use HTTPS for any real deployment.
 
+#### Testing between two devices / over the internet
+
+The wallet already has the `INTERNET` permission. To let two devices share one
+ledger, expose the local API through an SSH reverse tunnel (no account needed):
+
+```bash
+# Terminal 1: ledger (keep the default loopback bind)
+cd backend && python -m ibot.cli serve --db data/ibot.db --mode sandbox --port 8787
+# Terminal 2: public HTTPS URL (prints https://<random>.serveousercontent.com)
+ssh -o StrictHostKeyChecking=no -R 80:localhost:8787 serveo.net
+```
+
+On **each phone**: More → Security → **Change endpoint** → paste the HTTPS URL
+→ Save. Use the same endpoint on both wallets, then fund the sender with
+Receive → Sandbox faucet and send to the recipient's Receive address. Free
+tunnels are temporary: while the SSH process stays alive the URL works; if it
+drops, rerun the command and update the endpoint on both phones. Only use
+tunnel URLs for simulated sandbox testing — the sandbox faucet is open to
+anyone who has the URL.
+
 ---
 
 ## Repository layout
